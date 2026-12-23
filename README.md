@@ -86,27 +86,44 @@ Rebuild older standalone HTML files to get the new controls.
 
 Our unit of work is a project. We want a person or agent to return months later and reconstruct a decision from its explanations, experiments and source evidence.
 
-| Status | Feature | Description |
-| --- | --- | --- |
-| ✅ Available | One-file reviews | Send a single offline HTML file so anyone can inspect a review without installing tools or cloning the repository. |
-| ✅ Available | Code and evidence | Link diagrams, comments and test results to exact lines so readers can check a claim at its source. |
-| ✅ Available | Code Tours | Guide a reader through a change in the order that explains it best. |
-| ✅ Available | Static Split | Keep the big picture in one pane while inspecting a detail in the other. |
-| 🧪 Experimental | Project workspaces | Organize multiple investigations as collections in one project and resume each where you left off. |
-| 🧪 Experimental | Tiled views | Read an article, explore a map and open the referenced block side by side without losing your place. |
-| ✅ Available | Static backlinks | Follow a line marker or either end of an arrow back to the question that references the code. |
-| ✅ Available | Git change highlighting | Identify added and rewritten head lines in selected code ranges when both base and head are provided. Deleted lines require a separate base excerpt. |
-| 🧪 Experimental | Workspace link lists | Expand incoming and outgoing links in Sequential and Block views to explore related evidence without returning to the map. |
-| 🧪 Experimental | Agent CLI | Let an agent import HTML, arrange blocks, leave pins and create tours while you read. |
-| 📋 Planned | Live Authoring API | Let agents add Git excerpts and linked explanations to a running project as they investigate. |
-| 📋 Planned | Source snapshots | Preserve a local copy of the reviewed file and its origin so evidence survives a rebase or a missing checkout. |
-| 📋 Planned | Versioned edits and batches | Preview a set of changes, catch conflicting edits and recover an earlier version of a material. |
-| 📋 Planned | Source and diff views | Compare old and new lines, including deletions, and inspect surrounding code to find gaps in a review. |
-| 📋 Planned | Undo and project history | Reverse a move or reopen a named checkpoint to compare decisions across experiments. |
-| 📋 Planned | Minimap and performance profiling | Stay oriented on large canvases and identify which interactions cause slow frames. |
-| 📋 Planned | Agent terminals | Work with an existing agent session in a pane, point it at a block and watch related evidence appear nearby. We are evaluating xterm.js for the terminal UI. |
-| 🔭 Exploring | Tracked files | Detect source changes and flag uncertain line matches for review before moving a link. |
-| 🔭 Exploring | Offline tiling | Bring the article and block views into a shared HTML file so recipients can choose their own reading layout. |
+### ✅ Available
+
+| Feature | What it does |
+| :--- | :--- |
+| **One-file reviews** | Share one offline HTML file. Readers only need a browser. |
+| **Code and evidence** | Link diagrams, comments and test results to exact lines of code. |
+| **Code Tours** | Guide readers through a change step by step. |
+| **Static Split** | Keep the overview in one pane while inspecting details in the other. |
+| **Static backlinks** | Follow a line marker or arrow back to the question about that code. |
+| **Git change highlighting** | Compare base and head to highlight added or rewritten lines. Show deletions in a separate base excerpt. |
+
+### 🧪 Experimental
+
+| Feature | What it does |
+| :--- | :--- |
+| **Project workspaces** | Group investigations into collections and resume each where you left off. |
+| **Tiled views** | Read an article alongside the map and the code it references. |
+| **Workspace link lists** | Explore incoming and outgoing links directly in Sequential and Block views. |
+| **Agent CLI** | Let agents import HTML, arrange blocks, leave pins and create tours while you read. |
+
+### 🚧 Planned
+
+| Feature | Why it matters |
+| :--- | :--- |
+| **Live Authoring API** | Let agents add Git excerpts and linked explanations to an open project. |
+| **Source snapshots** | Keep the reviewed file and its origin available after a rebase or lost checkout. |
+| **Versioned edits and batches** | Preview changes together, catch conflicts and restore earlier versions. |
+| **Source and diff views** | Check deletions and surrounding code for changes the review missed. |
+| **Undo and project history** | Reverse a move or revisit a named checkpoint to compare experiments. |
+| **Minimap and performance profiling** | Find your way around large maps and identify what makes navigation slow. |
+| **Agent terminals** | Point a running agent at a block and see its findings nearby. We’re evaluating xterm.js for the terminal. |
+
+### 🔭 Exploring
+
+| Feature | Why it matters |
+| :--- | :--- |
+| **Tracked files** | Flag uncertain line matches before moving links to updated code. |
+| **Offline tiling** | Let readers arrange article and block views inside a shared HTML file. |
 
 [Local workspace](#local-server-projects-on-disk) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
