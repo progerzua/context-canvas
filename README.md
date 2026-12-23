@@ -44,8 +44,8 @@ When does the scheduler commit to a model? Follow the review comment to the writ
 
 | Choose | What you get |
 | --- | --- |
-| **Static Canvas · Beta** | Build a self-contained HTML review with code, diagrams, comments, arrows, guided tours and two spatial views. Your reader only needs a browser. |
-| **Local Workspace · Experimental** | Run a local server. Organize materials into projects and collections. Read a tour as an article, inspect a block beside it, follow backlinks and receive updates from the CLI. Interfaces and storage may change. |
+| **Static Canvas · Beta** | Share one offline HTML file. Split the same map into two views, each with its own pan and zoom. |
+| **Local Workspace · Experimental** | Run a local server. Arrange maps, articles and individual blocks in resizable panes. Follow backlinks and receive live CLI updates. Interfaces and storage may change. |
 
 The Agent Hub review is in English. Interface controls are currently in Ukrainian. This preview uses the internal package name `canvas-lib`. There is no npm publishing step.
 
@@ -93,7 +93,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **One-file reviews** | Share one offline HTML file. Readers only need a browser. |
 | **Code and evidence** | Link diagrams, comments and test results to exact lines of code. |
 | **Code Tours** | Guide readers through a change step by step. |
-| **Static Split** | Keep the overview in one pane while inspecting details in the other. |
+| **Static Split** | See the same map twice in one HTML file. Zoom in on code on the right while keeping the overview on the left. |
 | **Static backlinks** | Follow a line marker or arrow back to the question about that code. |
 | **Git change highlighting** | Compare base and head to highlight added or rewritten lines. Show deletions in a separate base excerpt. |
 
@@ -102,7 +102,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 | Feature | What it does |
 | :--- | :--- |
 | **Project workspaces** | Group investigations into collections and resume each where you left off. |
-| **Tiled views** | Read an article alongside the map and the code it references. |
+| **Tiling Manager** | Split any pane horizontally or vertically. Keep a map on the left, a tour article at top right and its source code below. |
 | **Workspace link lists** | Explore incoming and outgoing links directly in Sequential and Block views. |
 | **Agent CLI** | Let agents import HTML, arrange blocks, leave pins and create tours while you read. |
 
@@ -123,7 +123,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 | Feature | Why it matters |
 | :--- | :--- |
 | **Tracked files** | Flag uncertain line matches before moving links to updated code. |
-| **Offline tiling** | Let readers arrange article and block views inside a shared HTML file. |
+| **Offline tiling** | Bring the Workspace’s flexible mix of maps, articles and blocks to a single offline HTML file. |
 
 [Local workspace](#local-server-projects-on-disk) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
@@ -149,9 +149,9 @@ node core/serve.mjs ~/canvas-projects                    # one folder per projec
 node core/cli.mjs open ~/canvas-projects                 # in a second terminal: the browser, already logged in
 ```
 
-**Multi-pane workspace.** After `cli.mjs open` signs you in, open `/workspace` on the same host and port in the same browser profile. The original single-pane GUI remains at `/`. Select a project and collection, then choose **Поруч** for another view of the same collection. Each pane keeps its camera. The server shares placements, pins and imported blocks. The pane tree and cameras live in browser storage.
+**Tiling Manager.** After `cli.mjs open` signs you in, go to `/workspace` in the same browser profile on the same host and port. Select a project and collection. Choose **Поруч** to add a pane on the right, then **Нижче** in that pane to split just the right side. Drag dividers to resize. The browser remembers the layout and cameras. The server shares placements, pins and imported blocks.
 
-**Read beside the map.** In the second pane, select **Послідовне**. Choose **Усі блоки** for the collection’s reading order or select a tour to read its steps, including repeated blocks with distinct captions. Use **Відкрити поруч** on a step to inspect the referenced block and lines in another pane. The host reuses a recent compatible pane or creates one. **Назад** in the destination restores its previous view. Reading positions are local to the browser profile. A Git revision mismatch makes the target unavailable.
+**Read beside the map.** In the upper-right pane, select **Послідовне**. Choose **Усі блоки** for the collection’s reading order or select a tour to read its steps, including repeated blocks with distinct captions. Use **Відкрити поруч** on a step to inspect the referenced block and lines in another pane. The host reuses a recent compatible pane or creates one. **Назад** in the destination restores its previous view. Reading positions are local to the browser profile. A Git revision mismatch makes the target unavailable.
 
 **Explore links.** Expand the incoming and outgoing lists below a block. In **Послідовне**, follow an inline reference or list item to inspect the target below the current step. **Додавати нижче** keeps the chain visible. **Замінювати** reuses the card with local history. The choice applies across this workspace on the next transition. **До кроку** locates an occurrence in the article. **У панель** lets you select a destination by click or number, or split if needed. Escape cancels the choice. Links in Block View open in place. A target outside the collection is marked and can be read without adding it. A `see` chip navigates without adding a relation to either list.
 
