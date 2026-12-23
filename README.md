@@ -95,7 +95,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **Code Tours** | Guide readers through a change step by step. |
 | **Static Split** | See the same map twice in one HTML file. Zoom in on code on the right while keeping the overview on the left. |
 | **Static backlinks** | Follow a line marker or arrow back to the question about that code. |
-| **Git change highlighting** | Compare base and head to highlight added or rewritten lines. Show deletions in a separate base excerpt. |
+| **Git change highlighting** | Highlight added and modified lines in the selected code blocks. Only the new version is shown. |
 
 ### 🧪 Experimental
 
@@ -113,7 +113,8 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **Live Authoring API** | Agents will add code from specific Git commits and link explanations to exact lines through the local server. Updates will appear in the Workspace without a reload. |
 | **Source snapshots** | Keep the reviewed file and its origin available after a rebase or lost checkout. |
 | **Versioned edits and batches** | Preview changes together, catch conflicts and restore earlier versions. |
-| **Source and diff views** | Check deletions and surrounding code for changes the review missed. |
+| **Source View** | Browse any file in the repository, including code outside the blocks selected for review. |
+| **Diff View** | Compare two revisions side by side, see deleted lines and jump between changes with both old and new line numbers. |
 | **Undo and project history** | Reverse a move or revisit a named checkpoint to compare experiments. |
 | **Minimap and performance profiling** | Find your way around large maps and identify what makes navigation slow. |
 | **Agent terminals** | Point a running agent at a block and see its findings nearby. We’re evaluating xterm.js for the terminal. |
