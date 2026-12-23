@@ -8,18 +8,30 @@ A project collects more than source files. Keep the experiment, the explanation,
 
 ## Start with your AI agent
 
-Copy this prompt into Codex, Claude Code or another coding agent in your project. Replace the first line with your pull request URL or the base and head revisions.
+Copy this prompt into Codex, Claude Code or another coding agent in your project. Replace `<PR URL>` with your pull request URL or the base and head revisions.
 
 ```text
-Review <PR URL or base and head commits> using Context Canvas.
-Read https://github.com/progerzua/context-canvas/blob/main/docs/STATIC_REVIEW_GUIDE.md
-Use a separate local copy of https://github.com/progerzua/context-canvas
-and follow its Quick start. Keep my checkout unchanged.
-Explain the key change with a diagram. Connect each finding to exact
-source lines and relevant tests. Distinguish what you ran from what you
-inferred. Add a short guided tour and check the full diff for omissions.
-Validate and build one offline HTML file. Tell me where to open it,
-what you verified and what remains uncertain. Do not publish it.
+Help me understand this pull request: <PR URL>
+
+Create an interactive visual review using Context Canvas.
+https://github.com/progerzua/context-canvas
+
+Read docs/STATIC_REVIEW_GUIDE.md before you start.
+
+Tell the story of the change. Explain why it matters, how it
+works, and what could go wrong.
+
+Use diagrams to explain complex ideas, connect your findings
+to actual source code, and include relevant test results.
+
+Give me a guided tour through the most important changes.
+Make it easy to explore the details on my own.
+
+Be explicit about what you've verified and what remains
+uncertain. Check the entire diff, including deleted code.
+
+Deliver a single self-contained HTML file I can open offline
+and share with others. Keep my repository unchanged.
 ```
 
 For a standalone review the agent writes [review.json](docs/FORMAT.md) and runs the [static builder](docs/STATIC_REVIEW_GUIDE.md). For a running Workspace, use the [agent CLI guide](docs/AGENT_GUIDE.md).
