@@ -90,14 +90,26 @@ try {
   const rev0 = (await storeCanvas()).rev;
   await clickIn(ctx, 'button[data-mode="pin"]');
   const f0 = await fr();
-  const spot1 = await evIn(
-    ctx,
-    `(() => { const q = els[${JSON.stringify(A)}].getBoundingClientRect(); return { x: q.left + 40, y: q.top + 80 }; })()`,
-  );
-  await click(f0.x + spot1.x, f0.y + spot1.y);
-  await waitFor(ctx, "!pending.size && pins.length === 1");
-  await click(f0.x + spot1.x + 50, f0.y + spot1.y + 40);
-  await waitFor(ctx, "!pending.size && pins.length === 2");
+  // At fit zoom a fixed pixel offset can land on a neighbouring drag handle.
+  // Hit-test the actual code lines after the first pin panel opens as well.
+  const pinOnCode = async (id, count) => {
+    const spot = await evIn(ctx, `(() => {
+      const block = els[${JSON.stringify(id)}];
+      for (const line of block.querySelectorAll(".ln")) {
+        const r = line.getBoundingClientRect();
+        const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + r.height / 2);
+        if (document.elementFromPoint(x, y)?.closest(".ln") === line) return {x,y};
+      }
+      return null;
+    })()`);
+    if (!spot) throw new Error("no visible line for a pin in " + id);
+    await click(f0.x + spot.x, f0.y + spot.y);
+    if (!await waitFor(ctx, `!pending.size && pins.length === ${count}`)) {
+      throw new Error("pin click on " + id + " sent " + await ev("__cmds.map(c => c.kind).join(', ')"));
+    }
+  };
+  await pinOnCode(A, 1);
+  await pinOnCode(B, 2);
   await clickIn(ctx, 'button[data-mode="pan"]');
 
   const cPins = await storeCanvas();
