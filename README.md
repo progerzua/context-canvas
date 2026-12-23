@@ -4,7 +4,7 @@
 
 A project collects more than source files. Keep the experiment, the explanation, the review question and the exact lines behind a decision together. Follow the links when you want to check a claim, then come back to where you were reading.
 
-[Quick start](#quick-start) · [Roadmap](#roadmap) · [Agent guide](docs/AGENT_GUIDE.md)
+[**Live Demo**](https://progerzua.github.io/context-canvas/) · [Quick start](#quick-start) · [Roadmap](#roadmap) · [Agent guide](docs/AGENT_GUIDE.md)
 
 ## Explore [Agent Hub](https://github.com/Valenookua/agent-hub) by Valentyn Vaityshyn
 
