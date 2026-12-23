@@ -2,6 +2,7 @@
 
 ## 0.1.0-beta.3 · Integration preview
 
+- Split keeps the zoom and center on the left and fits the entire map on the right.
 - Standalone Node renderer and a local JSON Schema for review authors.
 - English static controls via `--lang en`, Ukrainian by default.
 - In-memory Split for sandboxed HTTP reports, selectable external URLs and a manual pin-copy fallback.

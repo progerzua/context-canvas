@@ -13,7 +13,7 @@ const server = createServer((req,res)=>{
   requests.push(req.url);
   res.setHeader("Content-Type","text/html; charset=utf-8");
   if (req.url === "/") {
-    res.end(`<!doctype html><style>iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style><iframe src="${path}#tour=overview&step=1" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`);
+    res.end(`<!doctype html><style>iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style><script>window.reportMessages=0;addEventListener("message",()=>window.reportMessages++)</script><iframe src="${path}#tour=overview&step=1" sandbox="allow-scripts" referrerpolicy="no-referrer" allow="fullscreen"></iframe>`);
   } else if (req.url === path) {
     res.writeHead(200,{"Content-Security-Policy":csp,"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Cache-Control":"no-store"});
     res.end(html);
@@ -86,6 +86,23 @@ try {
     if(embedded) await client.ev("document.querySelector('iframe').src = '/canvas/demo/main/index.html#tour=overview&step=3'");
     else await ev("location.hash='tour=overview&step=3'");
     await check("change an existing hash", "document.querySelector('[data-role=ttitle]').textContent==='Available workers'");
+    // Reload the report itself, rather than recreating the host from its original src.
+    const oldDocument = await ev("performance.timeOrigin");
+    await ev("setTimeout(()=>location.reload(),0),true");
+    let restored = false;
+    for(let i=0;i<200;i++){
+      await sleep(60);
+      if(!child){
+        const tree=(await send("Page.getFrameTree")).result.frameTree;
+        const frame=embedded?tree.childFrames?.[0]?.frame:tree.frame;
+        if(!frame || !contexts.has(frame.id))continue;
+        id=contexts.get(frame.id);
+      }
+      restored=await ev(`performance.timeOrigin !== ${oldDocument} && !!window.__settled && location.hash.includes('step=3') && document.querySelector('[data-role=ttitle]').textContent==='Available workers'`).catch(()=>false);
+      if(restored)break;
+    }
+    assert.equal(restored,true,"reload of the report must reopen step 3");
+    console.log("PASS",embedded?"frame":"direct","reload keeps the step in the report URL");
     await click(80,400);
     await key("Escape");
     await check("exit clears tour", "!location.hash.includes('tour=')");
@@ -97,8 +114,15 @@ try {
     const after=await ev(transform);
     await send("Input.dispatchMouseEvent",{type:"mouseWheel",x:620,y:400,deltaX:0,deltaY:-40,modifiers:2});
     await check("zoom",transform+"!=="+JSON.stringify(after));
+    const centre = `(() => {
+      const vp = document.querySelector('[data-role=viewport]');
+      const m = new DOMMatrix(getComputedStyle(vp.querySelector('[data-role=world]')).transform);
+      return [(vp.clientWidth/2-m.e)/m.a,(vp.clientHeight/2-m.f)/m.d,m.a];
+    })()`;
+    const initial = await ev(centre);
     await dispatch("split");
     await check("two panes without child frames","document.querySelectorAll('.canvas-root').length===2 && !document.querySelector('iframe') && document.querySelectorAll('.block').length===36");
+    await check("left pane preserves the zoomed centre", `(${centre}).every((n,i)=>Math.abs(n-${JSON.stringify(initial)}[i])<(i===2?0.0001:1))`);
     await dispatch("split");
     await check("close Split","document.querySelectorAll('.block').length===18");
     await ev("document.querySelector('a[href^=https]').click(),true");
@@ -112,10 +136,14 @@ try {
     await dispatch("split");
     await dispatch("copypins");
     await check("manual copy fallback",`(()=>{const a=document.activeElement;return a.matches('.pin-copy-fallback textarea') && a.readOnly && a.value.includes('P1') && a.selectionEnd===a.value.length})()`);
+    if(embedded){
+      assert.equal(await client.ev("window.reportMessages"),0);
+      console.log("PASS no messages sent to the host");
+    }
     if(child){child.ws.close();assert.deepEqual(child.exceptions,[]);}
   }
   assert.deepEqual(extra,[]);
-  assert.deepEqual(requests.filter(x=>x!=="/favicon.ico"),["/",path,path]);
+  assert.deepEqual(requests.filter(x=>x!=="/favicon.ico"),["/",path,path,path,path]);
   assert.deepEqual(client.exceptions,[]);
   console.log("PASS no external HTTP requests or runtime exceptions");
 }finally{

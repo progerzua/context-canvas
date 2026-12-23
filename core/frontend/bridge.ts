@@ -16,8 +16,8 @@ import {
 } from "../state/dist/commands.js";
 import { buildLegacyImportPayload, opId, pinId } from "./pure/ids.js";
 import { PortDisposedError, type CanvasStatePort, type CommandOutcome } from "./pure/store.js";
-import { standaloneUrl } from "./split-url.js";
-import type { ArrowEnd, BlockData } from "./pure/types.js";
+import { splitUrl, standaloneUrl } from "./split-url.js";
+import type { ArrowEnd, BlockData, View } from "./pure/types.js";
 
 export function loadJson<T>(key: string): T | null {
   try {
@@ -53,6 +53,7 @@ export interface SplitBridge {
 }
 
 export function createSplitBridge(opts: {
+  currentView?: () => View | undefined;
   inWorkspace: boolean;
   onGoTo: (end: ArrowEnd) => void;
 }): SplitBridge {
@@ -79,7 +80,12 @@ export function createSplitBridge(opts: {
       inPane && paneOther ? (end: ArrowEnd) => window.parent.postMessage({ type: "canvas-goto", end }, "*") : null,
     toggleSplit: () => {
       if (inPane) window.parent.postMessage({ type: "canvas-single" }, "*");
-      else location.href = standaloneUrl(location.href, "split");
+      else {
+        const view = opts.currentView?.();
+        location.href = view
+          ? splitUrl(location.href, view, { w: innerWidth, h: innerHeight })
+          : standaloneUrl(location.href, "split");
+      }
     },
     dispose: () => {
       ac.abort();

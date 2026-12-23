@@ -81,6 +81,7 @@ export interface StandaloneCanvasOptions {
   inWorkspace?: boolean;
   splitBridge?: SplitBridge;
   followTourHash?: boolean;
+  keepCentreOnResize?: boolean;
   initialTour?: { id: string; stepIndex: number } | null;
   onTourHashChange?: (tourId: string | null, stepIndex: number) => void;
   updateDocumentTitle?: boolean;
@@ -1013,6 +1014,11 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   const resize = (): void => {
     if (disposed) return;
     const r = root.getBoundingClientRect();
+    const preserve = standalone?.keepCentreOnResize && started && !tour && lastW > 0 && lastH > 0;
+    if (preserve) {
+      camera.view.x += (r.width - lastW) / 2;
+      camera.view.y += (r.height - lastH) / 2;
+    }
     lastW = r.width;
     lastH = r.height;
     applyTightChrome(r.width > 0 && r.width < 480);
@@ -1029,7 +1035,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
       if (started) fitIfReady();
     } else if (legacyDom && !hasSavedView) {
       fitFn(focusIds());
-    } else if (!legacyDom && started && !hasSavedView && !camera.isTouched()) {
+    } else if (!legacyDom && !preserve && started && !hasSavedView && !camera.isTouched()) {
       fitFn(focusIds());
     }
   };

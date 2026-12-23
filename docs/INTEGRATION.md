@@ -35,6 +35,10 @@ Use `"format": "canvas-review/1"` even when the renderer release changes. The op
 
 Generated HTML embeds the selected source lines. It survives deletion of the original branch. Rebuilding later still requires input files and Git objects unless you preserve frozen segments and assets.
 
+## Delivery
+
+Pin the renderer ZIP to an exact tag and verify SHA-256 against a trusted digest stored in your configuration before extraction. Keep each version in its own directory. Build English and Ukrainian reports in separate output folders. Keep the corresponding review.json privately with each report. Use ordinary comment blocks for findings, with severity in badge, the reviewer in author and typed locations in refs. Put the decision, evidence, disagreements and fix commits in the body. These fields are prose until structured findings are available.
+
 ## Embedding a report
 
 Serve the report as UTF-8 HTML from the same HTTP origin as the parent. In the integration test the parent embeds it as follows.
@@ -53,7 +57,7 @@ Referrer-Policy: no-referrer
 Cache-Control: no-store
 ```
 
-In this opaque HTTP origin Split mounts two views in one document. Layout and pins are shared in memory and reset on reload. The first pane owns the tour hash. Click inside the frame for keyboard navigation. External links display a selectable URL. When automatic pin copying fails, select the text and copy manually.
+In this opaque HTTP origin Split mounts two views in one document. Layout and pins are shared in memory and reset on reload. The first pane owns the tour hash. Reloading the report itself uses its current URL. If the parent recreates the iframe, its supplied src determines the starting step. The renderer does not send step changes to the parent. Keep each report version at a stable URL and let the reader choose when to open a newer version. Click inside the frame for keyboard navigation. External links display a selectable URL. When automatic pin copying fails, select the text and copy manually.
 
 The sandbox controls the browser only. A trusted builder still reads local files and runs Git. Restrict its filesystem access and check inputs before building. The review accepts raw HTML. This profile allows inline scripts and cannot guarantee isolation of arbitrary hostile content or prevent all document navigation. Protect host APIs independently. Avoid injecting the report directly into an application DOM.
 

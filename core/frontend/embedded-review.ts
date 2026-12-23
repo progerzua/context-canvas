@@ -78,6 +78,7 @@ export function bootEmbeddedReview(data: PageData): void {
             other()?.root.focus({ preventScroll: true });
           } : null,
         },
+        keepCentreOnResize: root === first,
         followTourHash: root === first,
         initialTour: root === first ? parseTourHash(location.hash) : null,
         onTourHashChange: (id, step) => {

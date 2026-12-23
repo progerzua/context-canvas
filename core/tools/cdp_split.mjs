@@ -20,8 +20,12 @@ try {
   const standalone = basename(split) !== "split.html";
   const expectedFile = pathToFileURL(standalone ? split : resolve(split, "../index.html")).href;
   await send("Page.navigate", { url: pathToFileURL(split).href });
+  const camera = "({ x: (innerWidth/2-view.x)/view.s, y: (innerHeight/2-view.y)/view.s, s:view.s })";
+  let original;
   if (standalone) {
     R.check("standalone page opened", await settled(P.ev));
+    await P.ev("Object.assign(view,{x:-825,y:-462,s:1.75}),applyView(),1");
+    original = await P.ev(camera);
     await P.ev("document.getElementById('split').click(), 1");
   }
   const framesOf = async () => {
@@ -51,6 +55,15 @@ try {
   const prefix = english ? "Other pane · code" : "В іншій панелі: код";
   R.check("both panes offer the localised return action", (await Promise.all([ca, cb].map(c =>
     evIn(c, "document.getElementById('split').textContent")))).every(s => s.includes(english ? "Single pane" : "Одна панель")));
+  if (standalone) {
+    const left = await evIn(ca, camera);
+    R.check("left keeps the original centre and zoom", left.s === original.s &&
+      Math.abs(left.x-original.x)<1 && Math.abs(left.y-original.y)<1, JSON.stringify({original,left}));
+    const right = await evIn(cb, camera);
+    const fitted = await evIn(cb, "fit(), " + camera);
+    R.check("right opens fitted to the entire map", Math.abs(right.s-fitted.s)<1e-5 &&
+      Math.abs(right.x-fitted.x)<1 && Math.abs(right.y-fitted.y)<1, JSON.stringify({right,fitted}));
+  }
   const L = await evIn(ca, SAMPLE_LINK);
 
   // Pane A: click the ref chip, choose "in the other pane: code".

@@ -1,3 +1,4 @@
+import { initialSplitView } from "./split-url.js";
 // Isolated single-page legacy bootstrap and CDP window.* compatibility facade.
 // Keeps core/template.html, core/projects.html, split.html, look.mjs, and all existing CDP scripts
 // working unchanged without leaking window globals or location.hash assumptions into mountCanvas().
@@ -63,6 +64,7 @@ export function bootCanvas(DATA: PageData): CanvasInstance {
   let splitBridge: SplitBridge | undefined;
   if (!PROJECT) {
     splitBridge = createSplitBridge({
+      currentView: () => instanceRef?.getView(),
       inWorkspace,
       onGoTo: end => {
         instanceRef?.focus(end, { remember: true, flash: true });
@@ -140,7 +142,10 @@ export function bootCanvas(DATA: PageData): CanvasInstance {
     });
   };
 
+  const initialView = splitBridge?.inPane
+    ? initialSplitView(hash, { w: innerWidth, h: innerHeight }) : undefined;
   const mountInputs: CanvasMountInputs = {
+    ...(initialView ? { initialView } : {}),
     data: DATA,
     paneId: CANVAS || DATA.review.id,
     legacyDom: true,
