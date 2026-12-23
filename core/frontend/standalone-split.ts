@@ -1,3 +1,4 @@
+import { english } from "./static-ui.js";
 import { loadJson, saveJson } from "./bridge.js";
 import { standaloneUrl } from "./split-url.js";
 
@@ -7,9 +8,9 @@ export function bootStandaloneSplit(storageKey: string): void {
   document.title += " · split";
   document.body.className = "standalone-split";
   document.body.innerHTML = `<div id="wrap">
-    <iframe id="pa" title="Ліва панель"></iframe>
-    <div id="divider" role="separator" aria-orientation="vertical" aria-label="Межа між панелями" tabindex="0"></div>
-    <iframe id="pb" title="Права панель"></iframe>
+    <iframe id="pa" title="${english ? "Left pane" : "Ліва панель"}"></iframe>
+    <div id="divider" role="separator" aria-orientation="vertical" aria-label="${english ? "Pane divider" : "Межа між панелями"}" tabindex="0"></div>
+    <iframe id="pb" title="${english ? "Right pane" : "Права панель"}"></iframe>
   </div>
   <div id="shield"></div>`;
 

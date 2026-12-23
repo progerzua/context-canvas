@@ -1,10 +1,10 @@
 // Turn a resolved model (describe.mjs + source.mjs) into the data the page template reads,
 // and the page itself: bodies with [[…]] links expanded, Markdown rendered, local images
 // embedded as data: URIs (the page stays one self-contained file), author colours as CSS.
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { dirname, resolve, extname, isAbsolute, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildSync } from "esbuild";
+import { readFileSync, existsSync } from "node:fs";
+import { dirname, resolve, extname, isAbsolute } from "node:path";
+import { stateScript, frontendScript, frontendStyles } from "./render-assets.mjs";
+export { stateScript, frontendScript, frontendStyles };
 import { parseRef } from "./describe.mjs";
 import { normalizeProvenance } from "../state/dist/reading.js";
 
@@ -131,7 +131,7 @@ const PALETTE = [["#8250df", "#b392f0"], ["#0969da", "#58a6ff"], ["#b35900", "#e
  * Build the page data. Returns { data, errors, warnings }.
  * `data` is what the template reads as DATA; nothing in it is specific to one review.
  */
-export function pageData(model) {
+export function pageData(model, opts = {}) {
   const errors = [], warnings = [];
   const err = (where, msg) => errors.push(`${where}: ${msg}`);
   const warn = msg => warnings.push(msg);
@@ -190,7 +190,8 @@ export function pageData(model) {
   }));
 
   const git = Object.values(model.sources).filter(s => s.type === "git" && s.headSha);
-  const commitLine = git.map(s => `${git.length > 1 ? s.name + ": " : ""}код на ${s.headSha.slice(0, 7)}${s.baseSha ? ` · зміни ${s.baseSha.slice(0, 7)}..${s.headSha.slice(0, 7)}` : ""}`).join(" · ");
+  const [codeAt, changes] = opts.lang === "en" ? ["code at", "changes"] : ["код на", "зміни"];
+  const commitLine = git.map(s => `${git.length > 1 ? s.name + ": " : ""}${codeAt} ${s.headSha.slice(0, 7)}${s.baseSha ? ` · ${changes} ${s.baseSha.slice(0, 7)}..${s.headSha.slice(0, 7)}` : ""}`).join(" · ");
 
   const data = {
     review: model.review,
@@ -208,55 +209,6 @@ export function tourLinks(data, page = "index.html") {
 }
 
 /** The page: the template with DATA and the author colours filled in. */
-// core/state/commands.ts compiled by tsc (npm run build:state); embedded as plain functions in every page.
-const CORE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
-const STATE_JS = join(CORE_DIR, "state", "dist", "commands.js");
-const STATE_TS = join(CORE_DIR, "state", "commands.ts");
-const FRONTEND_DIR = join(CORE_DIR, "frontend");
-const FRONTEND_CSS = join(FRONTEND_DIR, "styles.css");
-const FRONTEND_ENTRY = join(FRONTEND_DIR, "main.ts");
-
-export function stateScript() {
-  if (!existsSync(STATE_JS)) throw new Error(`missing ${STATE_JS}: run npm run build:state`);
-  return readFileSync(STATE_JS, "utf8").replace(/^export /gm, "").replace(/<\//g, "<\\/");
-}
-
-/** Static canvas stylesheet embedded into every built page so it opens offline with zero network requests. */
-export function frontendStyles() {
-  return readFileSync(FRONTEND_CSS, "utf8").replace(/<\/(style)/gi, "<\\/$1");
-}
-
-function newestTsMtime(dir) {
-  let max = 0;
-  for (const ent of readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === "dist") continue;
-    const p = join(dir, ent.name);
-    if (ent.isDirectory()) max = Math.max(max, newestTsMtime(p));
-    else if (ent.name.endsWith(".ts")) max = Math.max(max, statSync(p).mtimeMs);
-  }
-  return max;
-}
-
-let bundleCache = null;
-/**
- * Bundle core/frontend/entry.ts directly from TypeScript sources into an IIFE for inline embedding.
- * In-memory (write: false) and mtime-cached, so CLI builds always embed fresh code without stale dist/.
- */
-export function frontendScript() {
-  const mtime = Math.max(newestTsMtime(FRONTEND_DIR), existsSync(STATE_TS) ? statSync(STATE_TS).mtimeMs : 0);
-  if (bundleCache && bundleCache.mtime === mtime) return bundleCache.code;
-  const out = buildSync({
-    entryPoints: [FRONTEND_ENTRY],
-    bundle: true,
-    format: "iife",
-    target: "es2022",
-    write: false,
-  });
-  const code = out.outputFiles[0].text.replace(/<\/(script)/gi, "<\\/$1");
-  bundleCache = { mtime, code };
-  return code;
-}
-
 export function renderPage(template, data) {
   const css = data.authors.map(a => `--au-${a.key}: ${a.light};`).join(" ");
   const cssDark = data.authors.map(a => `--au-${a.key}: ${a.dark};`).join(" ");

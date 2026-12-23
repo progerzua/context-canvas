@@ -47,6 +47,10 @@ try {
       new URLSearchParams(child.hash.slice(1)).get("pane") === ["a", "b"][i];
   }) && await evIn(ca, "document.querySelectorAll('iframe').length === 0") && await evIn(cb, "document.querySelectorAll('iframe').length === 0"));
   await evIn(ca, "localStorage.setItem(KEY_TOURED, 'true'), 1");
+  const english = await evIn(ca, 'document.documentElement.lang === "en"');
+  const prefix = english ? "Other pane · code" : "В іншій панелі: код";
+  R.check("both panes offer the localised return action", (await Promise.all([ca, cb].map(c =>
+    evIn(c, "document.getElementById('split').textContent")))).every(s => s.includes(english ? "Single pane" : "Одна панель")));
   const L = await evIn(ca, SAMPLE_LINK);
 
   // Pane A: click the ref chip, choose "in the other pane: code".
@@ -55,8 +59,8 @@ try {
   const chip = await evIn(ca, `(() => { const r = document.querySelector('#b-${L.from} .ref[data-ref="${L.ref}"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await click(chip.x, chip.y);
   const items = await evIn(ca, "[...document.querySelectorAll('#arrowmenu button')].map(b => b.textContent)");
-  R.check("the menu in a pane offers the other pane", items.length === 4 && items.some(t => new RegExp(`В іншій панелі: код ${L.block} · ${L.a}`).test(t)), JSON.stringify(items));
-  const btn = await evIn(ca, `(() => { const b = [...document.querySelectorAll('#arrowmenu button')].find(b => /В іншій панелі: код/.test(b.textContent)); const r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
+  R.check("the menu in a pane offers the other pane", items.length === 4 && items.some(t => t.includes(`${prefix} ${L.block} · ${L.a}`)), JSON.stringify(items));
+  const btn = await evIn(ca, `(() => { const b = document.querySelector('#arrowmenu button[data-pane=code]'); const r = b.getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()`);
   await click(btn.x, btn.y);
   // Wait for the other pane's flash (it starts when its glide ends) instead of a fixed time.
   for (let t = 0; t < 80 && !(await evIn(cb, `document.querySelector('#b-${L.block} [data-line="${L.a}"]').classList.contains('flash')`)); t++) await sleep(50);
@@ -92,7 +96,7 @@ try {
   // One view again.
   await evIn(ca, "toggleSplit(), 1"); await sleep(1500);
   const url = await evIn(null, "location.href");
-  R.check("'Одна панель' returns to the same file", url === expectedFile, url);
+  R.check("Single pane returns to the same file", url === expectedFile, url);
   R.check("one view offers Split", await evIn(null, "document.getElementById('split').textContent.includes('Split') && !otherPane()"));
   R.check("no exceptions", !P.exceptions.length, JSON.stringify(P.exceptions));
 } catch (e) { R.error(e); }

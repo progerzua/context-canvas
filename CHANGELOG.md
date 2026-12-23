@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.0-beta.3 · Integration preview
+
+- Standalone Node renderer and a local JSON Schema for review authors.
+- English static controls via `--lang en`, Ukrainian by default.
+- In-memory Split for sandboxed HTTP reports, selectable external URLs and a manual pin-copy fallback.
+
 ## 0.1.0-beta.2 · Trackpad navigation
 
 - Pan with two fingers in Trackpad mode. Pinch or Ctrl-scroll to zoom. Mouse mode keeps wheel zoom. Auto estimates the device and you can override it. The browser remembers your choice when storage is available.

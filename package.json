@@ -7,7 +7,7 @@
     "test": "npm run build:state && npm run build:persist && npm run build:frontend && npm run typecheck && node --test core/test/*.test.mjs",
     "build": "node core/build.mjs",
     "fixture": "examples/fixture/make_repo.sh",
-    "check": "npm test && core/tools/run_checks.sh examples/demo-a examples/demo-b examples/demo-arrange examples/demo-content core/test/fixtures/layout-wide core/test/fixtures/arrange-order core/test/fixtures/arrange-order-block && node core/workspace.mjs examples/workspace/workspace.json && node core/tools/cdp_workspace.mjs examples/workspace/out/index.html && examples/projects/build.sh && node core/tools/cdp_projects.mjs examples/projects/out/index.html content c/C1 c/E1 c/T1 && node core/tools/cdp_move.mjs examples/projects/out/index.html content all c/C1 c/C2 c/T1 && node core/tools/cdp_pins_reset.mjs examples/projects/out/index.html content all c/C1 c/C2 && examples/dual-views/build.sh && node core/tools/cdp_dual_views.mjs examples/dual-views/out/index.html && node core/tools/cdp_persist.mjs && examples/tiling/build.sh && node core/tools/cdp_tiling.mjs examples/tiling/out/index.html && node core/tools/cdp_workspace_host.mjs && node core/tools/cdp_article.mjs && node core/tools/cdp_reading.mjs && node core/tools/cdp_links.mjs",
+    "check": "npm test && core/tools/run_checks.sh examples/demo-a examples/demo-b examples/demo-arrange examples/demo-content core/test/fixtures/layout-wide core/test/fixtures/arrange-order core/test/fixtures/arrange-order-block && node core/workspace.mjs examples/workspace/workspace.json && node core/tools/cdp_workspace.mjs examples/workspace/out/index.html && examples/projects/build.sh && node core/tools/cdp_projects.mjs examples/projects/out/index.html content c/C1 c/E1 c/T1 && node core/tools/cdp_move.mjs examples/projects/out/index.html content all c/C1 c/C2 c/T1 && node core/tools/cdp_pins_reset.mjs examples/projects/out/index.html content all c/C1 c/C2 && examples/dual-views/build.sh && node core/tools/cdp_dual_views.mjs examples/dual-views/out/index.html && node core/tools/cdp_persist.mjs && examples/tiling/build.sh && node core/tools/cdp_tiling.mjs examples/tiling/out/index.html && node core/tools/cdp_workspace_host.mjs && node core/tools/cdp_article.mjs && node core/tools/cdp_reading.mjs && node core/tools/cdp_links.mjs && node core/tools/cdp_language.mjs",
     "look": "node core/tools/look.mjs",
     "workspace": "node core/workspace.mjs",
     "projects": "examples/projects/build.sh",
@@ -15,15 +15,18 @@
     "build:persist": "tsc -p core/persist",
     "build:frontend": "tsc -p core/frontend/tsconfig.pure.json",
     "typecheck": "tsc -p core/state --noEmit && tsc -p core/persist --noEmit && tsc -p core/frontend/tsconfig.pure.json --noEmit && tsc -p core/frontend --noEmit",
-    "pages": "node scripts/pages.mjs"
+    "pages": "node scripts/pages.mjs",
+    "renderer": "node scripts/package-renderer.mjs",
+    "check:sandbox": "node core/build.mjs examples/agent-hub --lang en && node core/tools/cdp_sandbox.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "ajv": "^8.20.0",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
   },
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "license": "MIT"
 }

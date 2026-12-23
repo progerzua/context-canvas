@@ -145,7 +145,13 @@ export function tourNextLabel(
   nParts: number,
   isLastStep: boolean,
   nextTourTitle: string | null,
+  english = false,
 ): string {
+  if (english) {
+    if (part < nParts - 1) return `Next · part ${part + 2} ›`;
+    if (!isLastStep) return "Next ›";
+    return nextTourTitle ? `Next tour · ${nextTourTitle} ›` : "Finish ✓";
+  }
   if (part < nParts - 1) return `Далі: частина ${part + 2} ›`;
   if (!isLastStep) return "Далі ›";
   if (nextTourTitle) return `Далі: тур «${nextTourTitle}» ›`;

@@ -1,0 +1,318 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/progerzua/context-canvas/main/schemas/canvas-review-1.schema.json",
+  "title": "Context Canvas standalone review · canvas-review/1",
+  "description": "Structural contract for authors of review.json. Run the builder with --check to resolve files, commits, referenced IDs, ranges, links and layout constraints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "blocks"],
+  "properties": {
+    "$schema": { "type": "string", "pattern": "\\S", "description": "Optional editor hint. The builder never resolves this location." },
+    "format": { "const": "canvas-review/1" },
+    "id": { "$ref": "#/$defs/key", "description": "Stable review ID used for browser storage." },
+    "title": { "type": "string" },
+    "storageKey": { "$ref": "#/$defs/nonEmpty" },
+    "sources": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/source" }
+    },
+    "authors": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/author" }
+    },
+    "groups": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/group" }
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/lineBlock" },
+          { "$ref": "#/$defs/explanation" },
+          { "$ref": "#/$defs/comment" }
+        ]
+      }
+    },
+    "tours": { "type": "array", "items": { "$ref": "#/$defs/tour" } },
+    "layout": {
+      "oneOf": [
+        { "$ref": "#/$defs/nonEmpty" },
+        {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/blockId" },
+          "additionalProperties": {
+            "type": "object",
+            "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
+            "required": ["x", "y"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "arrange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rows": { "$ref": "#/$defs/sequences" },
+        "columns": { "$ref": "#/$defs/sequences" },
+        "near": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/blockId" },
+          "additionalProperties": { "$ref": "#/$defs/target" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$" },
+    "blockId": { "type": "string", "pattern": "^[A-OQ-Z][0-9]+$", "description": "P is reserved for reader pins." },
+    "target": {
+      "type": "string",
+      "pattern": "^\\s*[A-OQ-Z][0-9]+(:[1-9][0-9]*(-[1-9][0-9]*)?)?\\s*$",
+      "examples": ["C1", "C1:9", "C1:9-12"]
+    },
+    "nonEmpty": { "type": "string", "minLength": 1 },
+    "line": { "type": "integer", "minimum": 1 },
+    "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "head"],
+          "properties": {
+            "repo": { "$ref": "#/$defs/nonEmpty" },
+            "head": { "$ref": "#/$defs/nonEmpty" },
+            "base": { "$ref": "#/$defs/nonEmpty" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dir"],
+          "properties": { "dir": { "$ref": "#/$defs/nonEmpty" } }
+        }
+      ]
+    },
+    "author": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "legend": { "type": "string" },
+            "color": {
+              "oneOf": [
+                { "$ref": "#/$defs/color" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["light", "dark"],
+                  "properties": { "light": { "$ref": "#/$defs/color" }, "dark": { "$ref": "#/$defs/color" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "group": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string" },
+            "place": { "enum": ["auto", "row", "column", "left", "right"] }
+          }
+        }
+      ]
+    },
+    "sequences": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/blockId" } } },
+    "common": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "$ref": "#/$defs/blockId" },
+        "kind": { "enum": ["code", "text", "explain", "comment"] },
+        "group": { "$ref": "#/$defs/key" },
+        "width": { "oneOf": [{ "const": "wide" }, { "type": "integer", "minimum": 200, "maximum": 2400 }] },
+        "refs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/target" },
+              {
+                "type": "array", "minItems": 2, "items": false,
+                "prefixItems": [{ "$ref": "#/$defs/target" }, { "type": "string" }]
+              }
+            ]
+          }
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "oneOf": [
+        { "properties": { "html": { "type": "string" } }, "required": ["html"] },
+        { "properties": { "file": { "type": "string", "pattern": "\\.([Hh][Tt][Mm][Ll]|[Mm][Dd])$" } }, "required": ["file"] }
+      ]
+    },
+    "explanation": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/body" }],
+      "unevaluatedProperties": false,
+      "properties": {
+        "kind": { "const": "explain" },
+        "title": { "type": "string" },
+        "meta": { "type": "string" }
+      }
+    },
+    "comment": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }, { "$ref": "#/$defs/body" }],
+      "unevaluatedProperties": false,
+      "required": ["author"],
+      "properties": {
+        "kind": { "const": "comment" },
+        "author": { "$ref": "#/$defs/key" },
+        "label": { "type": "string" },
+        "badge": { "type": "string" }
+      }
+    },
+    "lineBlock": {
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/common" }],
+      "unevaluatedProperties": false,
+      "properties": {
+        "kind": { "enum": ["code", "text"] },
+        "title": { "type": "string" },
+        "note": { "type": "string" },
+        "stamp": { "type": "string" },
+        "lang": { "enum": ["py", "md", "text"] }
+      },
+      "oneOf": [
+        {
+          "required": ["path"],
+          "properties": {
+            "path": { "$ref": "#/$defs/nonEmpty" },
+            "source": { "$ref": "#/$defs/key" },
+            "lines": { "$ref": "#/$defs/lines" },
+            "content": false,
+            "segments": false
+          }
+        },
+        {
+          "required": ["content"],
+          "properties": {
+            "content": { "type": "string" },
+            "path": { "type": "string" },
+            "lines": { "$ref": "#/$defs/lines" }
+          }
+        },
+        {
+          "required": ["segments"],
+          "properties": {
+            "path": { "type": "string" },
+            "segments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/segment" } }
+          }
+        }
+      ]
+    },
+    "lines": {
+      "oneOf": [
+        { "const": "all" },
+        {
+          "type": "array", "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "array", "minItems": 2, "items": false,
+                "prefixItems": [{ "$ref": "#/$defs/line" }, { "$ref": "#/$defs/line" }]
+              },
+              {
+                "type": "array", "minItems": 3, "items": false,
+                "prefixItems": [{ "$ref": "#/$defs/line" }, { "$ref": "#/$defs/line" }, { "type": "string" }]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["from"],
+                "properties": {
+                  "from": { "$ref": "#/$defs/line" },
+                  "to": { "$ref": "#/$defs/line" },
+                  "label": { "type": "string" },
+                  "anchor": { "type": "object" }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "lines"],
+      "properties": {
+        "start": { "$ref": "#/$defs/line" },
+        "label": { "type": "string" },
+        "lines": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["n", "text"],
+            "properties": {
+              "n": { "$ref": "#/$defs/line" },
+              "text": { "type": "string" },
+              "added": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "tour": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "steps"],
+      "properties": {
+        "id": { "$ref": "#/$defs/key" },
+        "title": { "type": "string" },
+        "steps": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["focus", "caption"],
+            "properties": {
+              "title": { "type": "string" },
+              "note": { "type": "string" },
+              "caption": { "type": "string", "pattern": "\\S" },
+              "focus": {
+                "type": "array", "minItems": 1,
+                "items": {
+                  "oneOf": [
+                    { "$ref": "#/$defs/target" },
+                    {
+                      "type": "array", "minItems": 3, "items": false,
+                      "prefixItems": [{ "$ref": "#/$defs/blockId" }, { "$ref": "#/$defs/line" }, { "$ref": "#/$defs/line" }]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

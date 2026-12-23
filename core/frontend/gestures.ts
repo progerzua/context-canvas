@@ -1,6 +1,7 @@
 // Gesture & interaction mode controller: owns pane-local mode ("pan" | "copy" | "pin") and drag preview.
 // Hotkeys apply strictly to the active (focused) pane; text inputs are protected from hotkeys;
 // copy mode intercepts only selections inside this pane's world.
+import { english } from "./static-ui.js";
 import { wheelGesture, wheelMode } from "./pure/wheel.js";
 import type { Pos, View } from "./pure/types.js";
 
@@ -64,7 +65,11 @@ export interface GesturesController {
   dispose(): void;
 }
 
-const BANNER: Record<Mode, string> = {
+const BANNER: Record<Mode, string> = english ? {
+  pan: "",
+  copy: "Select code and press Ctrl+C or Cmd+C · drag empty space to pan · Esc to return",
+  pin: "Click to place a pin · drag to pan · Esc to return",
+} : {
   pan: "",
   copy: "Копіювання: виділяй код і тисни Cmd+C · рух лише по порожньому полю · Esc — назад",
   pin: "Мітки: клік ставить мітку · перетягування рухає полотно · Esc — назад",
@@ -187,14 +192,14 @@ export function createGestures(opts: GesturesOptions): GesturesController {
   const classify = wheelGesture();
   const picker = document.createElement("select");
   picker.className = "wheel-mode";
-  picker.setAttribute("aria-label", "Навігація · Auto / Trackpad / Mouse");
-  picker.title = "Auto — автоматично. Trackpad — рух двома пальцями, масштаб щипком або Ctrl + прокрутка. Mouse — масштаб коліщатком.";
+  picker.setAttribute("aria-label", english ? "Navigation · Auto / Trackpad / Mouse" : "Навігація · Auto / Trackpad / Mouse");
+  picker.title = english ? "Auto detects the gesture. Trackpad pans with two fingers. Pinch or Ctrl-scroll to zoom. Mouse zooms with the wheel." : "Auto — автоматично. Trackpad — рух двома пальцями, масштаб щипком або Ctrl + прокрутка. Mouse — масштаб коліщатком.";
   for (const name of ["Auto", "Trackpad", "Mouse"]) picker.add(new Option(name, name.toLowerCase()));
   try { picker.value = wheelMode(localStorage.getItem(pref)); } catch {}
   const group = document.createElement("span");
   group.className = "seg wheel-buttons";
   group.setAttribute("role", "group");
-  group.setAttribute("aria-label", "Навігація");
+  group.setAttribute("aria-label", english ? "Navigation" : "Навігація");
   group.title = picker.title;
   const buttons = Array.from(picker.options, option => {
     const button = document.createElement("button");

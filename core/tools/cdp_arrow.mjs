@@ -11,6 +11,8 @@ const { chrome, port, first } = await launch(0, "arrow");
 try {
   const A = await connect(first);
   await openClean(A, "file://" + page);
+  const english = await A.ev('document.documentElement.lang === "en"');
+  const names = english ? { code: "code", comment: "comment", block: "block" } : { code: "код", comment: "коментар", block: "блок" };
   const L = await A.ev(SAMPLE_LINK);
   if (!L) throw new Error("the page has no link to code lines");
   const lineSel = `#b-${L.block} [data-line="${L.a}"]`;
@@ -22,7 +24,7 @@ try {
   const m1 = await A.ev("({ open: menuOpen(), items: [...document.querySelectorAll('#arrowmenu button')].map(b => b.textContent) })");
   R.check(`click on ref ${L.from} → ${L.ref} opens the menu with two ends`, m1.open && m1.items.length === 2, JSON.stringify(m1));
   const d = m1.items.map(s => +s.replace(/.*?([\d\s ]+) px$/, "$1").replace(/\D/g, ""));
-  R.check("the far end comes first, with lengths", new RegExp(`код ${L.block} · ${L.a}`).test(m1.items[0]) && d[0] >= d[1] && d[0] > 0, JSON.stringify(m1.items));
+  R.check("the far end comes first, with lengths", new RegExp(`${names.code} ${L.block} · ${L.a}`).test(m1.items[0]) && d[0] >= d[1] && d[0] > 0, JSON.stringify(m1.items));
   const before = await A.ev("({ ...view })");
   const b0 = await A.ev(centerOf("#arrowmenu button"));
   await A.click(b0.x, b0.y);
@@ -51,7 +53,7 @@ try {
   if (tag) {
     await A.click(tag.x, tag.y);
     const m2 = await A.ev("[...document.querySelectorAll('#arrowmenu button')].map(b => b.textContent)");
-    R.check("click on the tag offers the comment first", new RegExp(`коментар ${L.from}`).test(m2[0]), JSON.stringify(m2));
+    R.check("click on the tag offers the comment first", new RegExp(`${names.comment} ${L.from}`).test(m2[0]), JSON.stringify(m2));
     await A.key("Escape");
     R.check("Esc closes the menu", !(await A.ev("menuOpen()")));
   }
@@ -96,7 +98,7 @@ try {
     if (c) {
       await A.click(c.x, c.y);
       const m = await A.ev("[...document.querySelectorAll('#arrowmenu button')].map(b => b.textContent)");
-      R.check(`its menu offers both ends (блок ${CL.from} ↔ код ${CL.block})`, m.length === 2 && m.some(t => new RegExp(`код ${CL.block} · ${CL.a}`).test(t)) && m.some(t => new RegExp(`блок ${CL.from}`).test(t)), JSON.stringify(m));
+      R.check(`its menu offers both ends (${names.block} ${CL.from} ↔ ${names.code} ${CL.block})`, m.length === 2 && m.some(t => new RegExp(`${names.code} ${CL.block} · ${CL.a}`).test(t)) && m.some(t => new RegExp(`${names.block} ${CL.from}`).test(t)), JSON.stringify(m));
       await A.key("Escape");
       R.check(`the target line ${CL.block}:${CL.a} is highlighted`, await A.ev(`document.querySelector('#b-${CL.block} [data-line="${CL.a}"]').classList.contains('hl')`));
     }

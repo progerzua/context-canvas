@@ -3,6 +3,7 @@
 // - standalone split pane relay (with strict e.source === window.parent check and dispose());
 // - MessagePortStatePort (§9 per-load MessagePort transport for core/projects.html);
 // - ProjectBridge operating strictly over CanvasStatePort (works with LocalStore, MessagePort, or 1.4 server).
+import { english } from "./static-ui.js";
 import {
   canvasKey as makeCanvasKey,
   newer,
@@ -394,6 +395,7 @@ function blockOf(cmd: Command): string | null {
 }
 
 function formatStaleNotice(cmd: Command): string {
+  if (english) return "The canvas changed before this action could be applied. Check the current state and try again.";
   if (cmd.kind === "move") return `${cmd.block} тим часом перемістили; ваше переміщення не застосовано.`;
   if (cmd.kind === "reset") return "Канвас тим часом змінився; скидання розкладки не застосовано.";
   if (cmd.kind === "pin.note") return "Нотатку мітки тим часом змінили; вашу правку не застосовано.";
@@ -535,8 +537,8 @@ export function createProjectBridge(opts: ProjectBridgeOptions): ProjectBridge {
     if (cmd) {
       if (res.reason === "already-imported") return; // silent: another load/session already migrated
       if (res.reason === "stale") onNotice(formatStaleNotice(cmd));
-      else if (res.reason === "storage") onNotice(`Не збережено: ${res.message}.`, cmd);
-      else onNotice(`Не застосовано: ${res.message}.`);
+      else if (res.reason === "storage") onNotice(`${english ? "Could not save" : "Не збережено"}: ${res.message}.`, cmd);
+      else onNotice(`${english ? "Action failed" : "Не застосовано"}: ${res.message}.`);
     }
   };
 
@@ -556,7 +558,7 @@ export function createProjectBridge(opts: ProjectBridgeOptions): ProjectBridge {
         if (disposed) return;
         updatePendingVisual(cmd, false);
         if (err instanceof PortDisposedError) return;
-        onNotice(`Не застосовано: ${err instanceof Error ? err.message : String(err)}.`);
+        onNotice(`${english ? "Action failed" : "Не застосовано"}: ${err instanceof Error ? err.message : String(err)}.`);
       },
     );
   };

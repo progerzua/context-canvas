@@ -17,3 +17,9 @@ jobs:
       - run: npm test
       - run: node core/build.mjs examples/demo-a --check
       - run: npm run pages
+      - run: npm run renderer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-renderer
+          path: release/
+          if-no-files-found: error

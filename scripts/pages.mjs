@@ -1,7 +1,7 @@
 // Publish only the Agent Hub review and its preview. Never upload a project root.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-execFileSync(process.execPath, ['core/build.mjs', 'examples/agent-hub'], {stdio:'inherit'});
+execFileSync(process.execPath, ['core/build.mjs', 'examples/agent-hub','--lang','en'], {stdio:'inherit'});
 mkdirSync('_site',{recursive:true});
 const files = ['index.html','review.html','preview.png'];
 if (readdirSync('_site').some(name=>!files.includes(name))) throw Error('Use an empty _site folder');

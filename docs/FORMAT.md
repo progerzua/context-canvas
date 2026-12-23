@@ -8,6 +8,8 @@ node core/build.mjs <folder or review.json> [--out <dir>] [--check]
 
 `--check` only validates. Any problem stops the build and is reported together with its place in the description, for example `blocks[3] (Q1).refs[0]: points at missing block C9`. Examples: `examples/demo-a/`, `examples/demo-b/`.
 
+See the [Draft 2020-12 schema](../schemas/canvas-review-1.schema.json) and [offline integration guide](INTEGRATION.md). Use `--lang en` for English static controls, or omit it for Ukrainian.
+
 ## The top level
 
 ```json
@@ -27,6 +29,7 @@ node core/build.mjs <folder or review.json> [--out <dir>] [--check]
 
 | Field | Required | Meaning |
 |---|---|---|
+| `$schema` | no | Nonblank editor hint, never fetched by the builder. Omit for beta.2. |
 | `format` | yes | Always `"canvas-review/1"`. |
 | `id` | yes | A stable review id, `[a-z][a-z0-9_-]*`. The reader's saved layout and pins are keyed by it, so never change it once a review is shared. |
 | `title` | no | The page title. Defaults to `id`. |

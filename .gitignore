@@ -14,3 +14,5 @@ local-projects/
 examples/agent-hub-workspace/*/canvases/
 examples/agent-hub-workspace/*/blocks/
 examples/agent-hub-workspace/.*
+
+/release/

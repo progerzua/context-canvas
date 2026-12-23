@@ -6,6 +6,10 @@ A project collects more than source files. Keep the experiment, the explanation,
 
 [**Live Demo**](https://progerzua.github.io/context-canvas/) · [Quick start](#quick-start) · [Roadmap](#roadmap) · [Start with your AI agent](#start-with-your-ai-agent)
 
+## Embed a review without npm
+
+The [prebuilt renderer](docs/INTEGRATION.md) runs with Node.js and uses Git only for Git sources. Use the [review schema](schemas/canvas-review-1.schema.json) for structured authoring, then run the CLI check for references and revision-specific lines. From a source checkout, run `npm ci` and `npm run renderer` with zip installed to create the integration archive.
+
 ## Start with your AI agent
 
 Copy this prompt into Codex, Claude Code or another coding agent in your project. Replace `<PR URL>` with your pull request URL or the base and head revisions.
@@ -59,7 +63,7 @@ When does the scheduler commit to a model? Follow the review comment to the writ
 | **Static Canvas · Beta** | Share one offline HTML file. Split the same map into two views, each with its own pan and zoom. |
 | **Local Workspace · Experimental** | Run a local server. Arrange maps, articles and individual blocks in resizable panes. Follow backlinks and receive live CLI updates. Interfaces and storage may change. |
 
-The Agent Hub review is in English. Interface controls are currently in Ukrainian. This preview uses the internal package name `canvas-lib`. There is no npm publishing step.
+The Agent Hub review is in English. Static controls support English and Ukrainian. The Workspace and earlier recordings use Ukrainian. This preview uses the internal package name `canvas-lib`. There is no npm publishing step.
 
 ## Quick start
 
@@ -67,7 +71,7 @@ Use Node.js 22, npm, Git and Bash. Run from the repository root on macOS or Linu
 
 ```sh
 npm ci
-node core/build.mjs examples/agent-hub
+node core/build.mjs examples/agent-hub --lang en
 ```
 
 Open **`examples/agent-hub/out/index.html`** directly. Share just this file, even if you rename it. The page includes 18 blocks, 19 links, three SVG diagrams and both tours. Append `#tour=overview&step=1` to open the first step. No Agent Hub checkout is needed. See [example sources and attribution](examples/agent-hub/README.md).
@@ -142,13 +146,13 @@ Our unit of work is a project. We want a person or agent to return months later 
 
 ## Setup
 
-`npm install` installs the development dependencies, TypeScript and esbuild. There is no runtime dependency. Strict TypeScript covers `core/state`, `core/persist`, and `core/frontend` (`npm run build:state`, `npm run build:persist`, `npm run build:frontend`). `core/state/dist/commands.js` is committed, so a page build works before a fresh compile. `npm test` compiles all three, typechecks, then runs the tests. esbuild bundles the browser script (`core/lib/render.mjs`).
+`npm install` installs TypeScript, esbuild and Ajv for development and schema tests. The standalone renderer needs no installed packages. Strict TypeScript covers `core/state`, `core/persist`, and `core/frontend` (`npm run build:state`, `npm run build:persist`, `npm run build:frontend`). `core/state/dist/commands.js` is committed, so a page build works before a fresh compile. `npm test` compiles all three, typechecks, then runs the tests. esbuild bundles the browser script (`core/lib/render-assets.mjs`).
 
 ## Build a review
 
 ```bash
 node core/build.mjs examples/agent-hub --check
-node core/build.mjs examples/agent-hub
+node core/build.mjs examples/agent-hub --lang en
 open examples/agent-hub/out/index.html  # macOS
 node core/build.mjs <review> --check     # validate only
 ```

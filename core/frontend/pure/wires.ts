@@ -91,7 +91,12 @@ export function endOf(t: TargetRef, side: ArrowSide): ArrowEnd {
   return { kind: "code", block: t.block, a: t.a, b: t.b, author: t.author };
 }
 
-export function endLabel(t: TargetRef, side: ArrowSide, fromKind: BlockData["kind"]): string {
+export function endLabel(t: TargetRef, side: ArrowSide, fromKind: BlockData["kind"], english = false): string {
+  if (english) {
+    if (side === "comment") return `${fromKind === "comment" ? "comment" : "block"} ${t.from}`;
+    if (t.whole) return `block ${t.block}`;
+    return `code ${t.block} · ${t.a === t.b ? t.a : `${t.a}–${t.b}`}`;
+  }
   if (side === "comment") return `${fromKind === "comment" ? "коментар" : "блок"} ${t.from}`;
   if (t.whole) return `блок ${t.block}`;
   return `код ${t.block} · ${t.a === t.b ? t.a : `${t.a}–${t.b}`}`;

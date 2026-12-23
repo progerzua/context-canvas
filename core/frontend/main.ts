@@ -1,3 +1,4 @@
+import { bootEmbeddedReview } from "./embedded-review.js";
 // Frontend entry point bundled by esbuild into a single offline IIFE.
 // Exposes the reusable mountCanvas API, CanvasStatePort adapters, pure helpers, and auto-boots
 // single-page template.html when DATA is embedded.
@@ -193,7 +194,9 @@ if (typeof window !== "undefined") {
 }
 
 if (typeof document !== "undefined" && typeof DATA !== "undefined" && DATA) {
-  if (!DATA.project && new URLSearchParams(location.search).get("split") === "1" &&
+  if (!DATA.project && window.origin === "null" && /^https?:$/.test(location.protocol)) {
+    bootEmbeddedReview(DATA);
+  } else if (!DATA.project && new URLSearchParams(location.search).get("split") === "1" &&
       !new URLSearchParams(location.hash.slice(1)).has("pane")) {
     bootStandaloneSplit(DATA.review.storageKey);
   } else {

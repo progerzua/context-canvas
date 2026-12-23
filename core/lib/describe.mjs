@@ -30,7 +30,7 @@ const FIELDS = {
   explain: [...COMMON, "title", "meta", "html", "file"],
   comment: [...COMMON, "author", "label", "badge", "html", "file"],
 };
-const TOP = ["format", "id", "title", "storageKey", "sources", "authors", "groups", "blocks", "tours", "layout", "arrange"];
+const TOP = ["$schema", "format", "id", "title", "storageKey", "sources", "authors", "groups", "blocks", "tours", "layout", "arrange"];
 
 /** Parse "C3", "C3:10", "C3:10-12" or "ns/C3:10-12" into { block, a, b } (plus ns for the last). Null when malformed. */
 export function parseRef(s) {
@@ -74,6 +74,10 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
 
   if (!isObj(raw)) return { model: null, errors: [`${file}: the description must be a JSON object`], warnings };
   unknown("(top)", raw, TOP);
+  // An editor hint only. Never resolve a user-supplied schema path or URL.
+  if (raw.$schema !== undefined && (typeof raw.$schema !== "string" || !raw.$schema.trim())) {
+    err("$schema", "must be a non-empty string");
+  }
   if (raw.format !== FORMAT) err("format", `expected "${FORMAT}", got ${JSON.stringify(raw.format)}`);
   if (typeof raw.id !== "string" || !KEY_RE.test(raw.id)) err("id", `review id must match ${KEY_RE} (it keys the reader's saved layout), got ${JSON.stringify(raw.id)}`);
   const review = { id: raw.id, title: raw.title ?? raw.id, storageKey: raw.storageKey ?? `canvas:${raw.id}` };

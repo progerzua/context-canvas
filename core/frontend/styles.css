@@ -212,6 +212,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .canvas-root [data-role="pinlist"] .pl { font-family: ui-monospace, Menlo, monospace; }
 .canvas-root [data-role="pinlist"] input { grid-column: 1 / 2; font: inherit; padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--panel); color: var(--text); }
 .canvas-root [data-role="pinlist"] button { grid-row: 1 / 3; grid-column: 2; align-self: center; padding: 0 7px; }
+.canvas-root .pin-copy-fallback { display: block; margin: 4px 0; }
+.canvas-root .pin-copy-fallback textarea {
+  display: block; width: 100%; box-sizing: border-box; min-height: 4em; margin-top: 4px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); user-select: text;
+}
+.canvas-root [data-role="pinpanel"].pin-folded .pin-copy-fallback { display: none; }
 .canvas-root [data-role="pinpanel"] .empty { color: var(--muted); }
 /* A tiling pane keeps the pin list on one row until the reader opens it. The note field stays in the DOM.
    The viewport stops above the panel, so the bar never paints over a block. */
@@ -505,3 +511,12 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .canvas-root [data-role="toolbar"] .wheel-mode { display: none; }
   .canvas-root [data-role="toolbar"] .wheel-buttons { display: inline-flex; }
 }
+
+/* The sandbox has no child frames, persistent storage or downloads. */
+.embedded-review { display: flex; height: 100%; overflow: hidden; }
+.embedded-review > section { min-width: 0; height: 100%; }
+.embedded-review > section:last-of-type { flex: 1; }
+.embedded-review > [role="separator"] { flex: none; width: 10px; background: var(--border); cursor: col-resize; touch-action: none; }
+.embedded-review > [role="separator"]:focus-visible { background: var(--tour); }
+.embedded-review > input { position: fixed; z-index: 40; left: 10%; bottom: 1em; width: 80%; padding: .6em; }
+.embedded-review [data-role="export"], .embedded-review [data-role="blocksbtn"], .embedded-review .unplace { display: none; }

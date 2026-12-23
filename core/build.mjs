@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // The one build entry for every review.
-//   node core/build.mjs <review.json | folder with review.json> [--out <dir>] [--check]
+//   node core/build.mjs <review.json | folder with review.json> [--out <dir>] [--check] [--lang en|uk]
 //
 // --check   validate only (the description, the code at its commit, links, tours, images), write nothing
+// --lang  static UI language (default uk), independent of authored content
 // --out     where the result goes (default: <review folder>/out)
 //
 // Writes index.html (the page: self-contained, opens from disk), split.html (two panes), model.json.
 import { statSync } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, basename } from "node:path";
 import { buildReview, writeOut } from "./lib/build.mjs";
 import { tourLinks } from "./lib/render.mjs";
 
@@ -16,6 +17,14 @@ function args(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--check") o.check = true;
+    else if (a === "--lang") {
+      const lang = argv[++i];
+      if (lang !== "en" && lang !== "uk") {
+        console.error("Expected --lang en or --lang uk");
+        process.exit(2);
+      }
+      o.lang = lang;
+    }
     else if (a === "--out") o.out = argv[++i];
     else if (a === "-h" || a === "--help") o.help = true;
     else if (!o.input) o.input = a;
@@ -26,14 +35,14 @@ function args(argv) {
 
 const o = args(process.argv.slice(2));
 if (o.help || !o.input) {
-  console.log("usage: node core/build.mjs <review.json | folder> [--out <dir>] [--check]");
+  console.log(`usage: node ${basename(process.argv[1])} <review.json | folder> [--out <dir>] [--check] [--lang en|uk]`);
   process.exit(o.help ? 0 : 2);
 }
 let input = resolve(o.input);
 try { if (statSync(input).isDirectory()) input = join(input, "review.json"); }
 catch { console.error(`not found: ${input}`); process.exit(2); }
 
-const r = buildReview(input);
+const r = buildReview(input, { lang: o.lang });
 for (const w of r.warnings) console.warn(`warning: ${w}`);
 if (r.errors.length) {
   console.error(`${input}: ${r.errors.length} problem${r.errors.length > 1 ? "s" : ""} in the description\n  ` + r.errors.join("\n  "));

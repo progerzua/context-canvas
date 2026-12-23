@@ -1,5 +1,6 @@
 // Scoped DOM shell and visual rendering helpers: zero document.getElementById / global selectors.
 // Every element lookup is scoped to the CanvasInstance's own root container via CanvasDomRefs.
+import { english, initEnglishControls } from "./static-ui.js";
 import { escHtml, highlight } from "./pure/highlight.js";
 import { scopeSvgIds } from "./pure/svg.js";
 import type { BlockData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
@@ -174,10 +175,11 @@ export function cleanupCanvasDom(root: HTMLElement, legacyDom: boolean): void {
 }
 
 export function initToolbar(dom: CanvasDomRefs, data: PageData, updateDocumentTitle = false): void {
+  if (english) initEnglishControls(dom);
   if (updateDocumentTitle) document.title = data.review.title;
   dom.title.textContent = data.review.title;
   const tours = data.tours || [];
-  dom.tours.innerHTML = "<span>Тур:</span>";
+  dom.tours.innerHTML = english ? "<span>Tour</span>" : "<span>Тур:</span>";
   tours.forEach((t, i) => {
     const b = document.createElement("button");
     b.type = "button";
@@ -187,7 +189,7 @@ export function initToolbar(dom: CanvasDomRefs, data: PageData, updateDocumentTi
   });
   dom.tours.hidden = !tours.length;
   const first = tours[0];
-  dom.starthint.textContent = first ? `Почни звідси: тур «${first.title}»` : "";
+  dom.starthint.textContent = first ? (english ? `Start here · ${first.title}` : `Почни звідси: тур «${first.title}»`) : "";
 
   const sw = (color: string, text: string): HTMLSpanElement => {
     const s = document.createElement("span");
@@ -198,10 +200,10 @@ export function initToolbar(dom: CanvasDomRefs, data: PageData, updateDocumentTi
   dom.legend.innerHTML = "";
   const kinds = new Set(data.blocks.map(b => b.kind));
   if (data.blocks.some(b => b.kind === "code" && b.segments.some(s => s.lines.some(l => l.added)))) {
-    dom.legend.append(sw("var(--added-bar)", "додано"));
+    dom.legend.append(sw("var(--added-bar)", english ? "added" : "додано"));
   }
-  if (kinds.has("explain")) dom.legend.append(sw("var(--explain)", "пояснення"));
-  if (kinds.has("code")) dom.legend.append(sw("var(--code)", "код"));
+  if (kinds.has("explain")) dom.legend.append(sw("var(--explain)", english ? "explanation" : "пояснення"));
+  if (kinds.has("code")) dom.legend.append(sw("var(--code)", english ? "code" : "код"));
   for (const a of data.authors) {
     if (data.blocks.some(b => b.kind === "comment" && b.author === a.key)) {
       dom.legend.append(sw(`var(--au-${a.key})`, a.legend || a.name));
@@ -243,7 +245,7 @@ export function mountBlocks(
         if (si > 0 || seg.label) {
           const prevSeg = b.segments[si - 1];
           const prevEnd = prevSeg?.lines[prevSeg.lines.length - 1]?.n ?? 0;
-          const skipped = si > 0 ? `⋯ рядки ${prevEnd + 1}–${seg.start - 1} пропущено` : "";
+          const skipped = si > 0 ? (english ? `⋯ lines ${prevEnd + 1}–${seg.start - 1} omitted` : `⋯ рядки ${prevEnd + 1}–${seg.start - 1} пропущено`) : "";
           const t = [skipped, seg.label].filter(Boolean).join(" · ");
           body += `<div class="seglabel${si > 0 ? " gap" : ""}" data-t="${escHtml(t)}"></div>`;
         }
@@ -259,7 +261,7 @@ export function mountBlocks(
           body += `<div class="${cls}"${style} data-line="${l.n}"><span class="no" data-n="${l.n}"></span><span class="mk" data-m="${l.added ? "+" : ""}"></span><span class="code">${hl[i] || ""}</span><span class="tags">${tags}</span></div>`;
         });
       });
-      const headTitle = b.title || b.path.split("/").pop() || "текст";
+      const headTitle = b.title || b.path.split("/").pop() || (english ? "text" : "текст");
       el.innerHTML = `<div class="bh"><span class="bid">${b.id}</span><span class="bt${b.title ? "" : " mono"}">${escHtml(headTitle)}</span><span class="bm">L${first}–${last}${b.stamp ? " · " + escHtml(b.stamp) : ""}</span></div>
       ${b.path || b.note ? `<div class="cnote">${b.path ? `<span class="mono">${escHtml(b.path)}</span>` : ""}${b.path && b.note ? "<br>" : ""}${b.note ? escHtml(b.note) : ""}</div>` : ""}
       <div class="bb"><div class="src" style="--srcw:${maxLen}ch">${body}</div></div>${b.html ? `<div class="crefs">${scopeHtml(b.html)}</div>` : ""}`;
@@ -276,7 +278,7 @@ export function mountBlocks(
     if (isProject) {
       el.querySelector(".bh")?.insertAdjacentHTML(
         "beforeend",
-        `<button type="button" class="unplace" data-block="${escHtml(b.id)}" title="Прибрати з канваса (блок лишається в проєкті)">×</button>`,
+        `<button type="button" class="unplace" data-block="${escHtml(b.id)}" title="${english ? "Remove from canvas and keep in project" : "Прибрати з канваса (блок лишається в проєкті)"}">×</button>`,
       );
     }
     el.insertAdjacentHTML("beforeend", `<div class="farid">${b.id}</div>`);
@@ -302,15 +304,19 @@ export function renderBlockPanel(
   const q = (dom.blockfilter.value || "").toLowerCase();
   const off = blocks.filter(b => !placed.has(b.id));
   const shown = off.filter(b => !q || (b.id + " " + blockLabel(b)).toLowerCase().includes(q));
+  const names = english ? { text: "text", code: "code", comment: "comment", explain: "document" }
+    : { text: "текст", code: "код", comment: "коментар", explain: "документ" };
   dom.blocklist.innerHTML = shown
     .map(
       b =>
-        `<li><button type="button" data-place="${escHtml(b.id)}"><b>${escHtml(b.id)}</b> ${escHtml(blockLabel(b))}<small>${escHtml(b.kind === "code" && b.variant === "text" ? "текст" : b.kind === "code" ? "код" : b.kind === "comment" ? "коментар" : "документ")}</small></button></li>`,
+        `<li><button type="button" data-place="${escHtml(b.id)}"><b>${escHtml(b.id)}</b> ${escHtml(blockLabel(b))}<small>${escHtml(names[b.kind === "code" && b.variant === "text" ? "text" : b.kind])}</small></button></li>`,
     )
     .join("");
   dom.blockempty.hidden = shown.length > 0;
-  dom.blockempty.textContent = off.length ? "Нічого не знайдено." : "Усі блоки проєкту вже на цьому канвасі.";
-  dom.blocksBtn.textContent = `+ Блок (${off.length})`;
+  dom.blockempty.textContent = english
+    ? off.length ? "No matches." : "Every block is already on this canvas."
+    : off.length ? "Нічого не знайдено." : "Усі блоки проєкту вже на цьому канвасі.";
+  dom.blocksBtn.textContent = `+ ${english ? "Block" : "Блок"} (${off.length})`;
 }
 
 export function refreshMarks(
@@ -353,13 +359,13 @@ export function refreshMarks(
     if (!chip) continue;
     const missing = live(t.from) && !live(t.block);
     chip.classList.toggle("missing", missing);
-    chip.title = missing ? `${t.block} немає на цьому канвасі` : "";
+    chip.title = missing ? (english ? `${t.block} is outside this canvas` : `${t.block} немає на цьому канвасі`) : "";
     const next = chip.nextElementSibling;
     const add = next && next.classList.contains("addtarget") ? next : null;
     if (missing && isProject && !add) {
       chip.insertAdjacentHTML(
         "afterend",
-        `<button type="button" class="addtarget" data-block="${escHtml(t.block)}" title="Розмістити ${escHtml(t.block)} на цьому канвасі">+ на полотно</button>`,
+        `<button type="button" class="addtarget" data-block="${escHtml(t.block)}" title="${english ? `Place ${escHtml(t.block)} on this canvas` : `Розмістити ${escHtml(t.block)} на цьому канвасі`}">+ ${english ? "add to canvas" : "на полотно"}</button>`,
       );
     }
     if (!missing && add) add.remove();
@@ -403,7 +409,7 @@ export function renderPinsDom(
     .map((p, i) => {
       const pinAttr = p.id ? ` data-pin="${escHtml(p.id)}"` : "";
       const val = p.id && draftNotes?.has(p.id) ? draftNotes.get(p.id)! : p.note || "";
-      return `<li><span class="pl">${escHtml(formatPinLine({ ...p, note: "" }))}</span><input data-i="${i}"${pinAttr} placeholder="нотатка (необов'язково)" value="${escHtml(val)}"><button data-del="${i}"${pinAttr} title="Прибрати">×</button></li>`;
+      return `<li><span class="pl">${escHtml(formatPinLine({ ...p, note: "" }))}</span><input data-i="${i}"${pinAttr} placeholder="${english ? "Note (optional)" : "нотатка (необов'язково)"}" value="${escHtml(val)}"><button data-del="${i}"${pinAttr} title="${english ? "Remove" : "Прибрати"}">×</button></li>`;
     })
     .join("");
   if (active) {
@@ -429,7 +435,9 @@ export function showNotice(noticeEl: HTMLElement, text: string, onRetry?: () => 
   const btns = noticeEl.querySelectorAll("button");
   const retry = onRetry ? btns[0] : null;
   const close = onRetry ? btns[1] : btns[0];
+  if (english && close) close.setAttribute("aria-label", "Close");
   if (retry && onRetry) {
+    if (english) retry.textContent = "Retry";
     retry.onclick = () => {
       noticeEl.hidden = true;
       onRetry();
@@ -463,8 +471,8 @@ export function createOverlapsWidget(
       ovNext = 0;
       ovBtn.hidden = !ovList.length;
       if (!ovList.length) return;
-      ovBtn.textContent = `⚠ Накладаються: ${ovList.length === 1 ? ovList[0]!.join(" ↔ ") : ovList.length + " пари"}`;
-      ovBtn.title = `${ovList.map(p => p.join(" ↔ ")).join(", ")}. Клік показує наступну пару; блок перетягується за заголовок.`;
+      ovBtn.textContent = english ? `⚠ Overlap · ${ovList.length === 1 ? ovList[0]!.join(" ↔ ") : ovList.length + " pairs"}` : `⚠ Накладаються: ${ovList.length === 1 ? ovList[0]!.join(" ↔ ") : ovList.length + " пари"}`;
+      ovBtn.title = english ? `${ovList.map(p => p.join(" ↔ ")).join(", ")}. Click for the next pair. Drag a block by its header.` : `${ovList.map(p => p.join(" ↔ ")).join(", ")}. Клік показує наступну пару; блок перетягується за заголовок.`;
     },
     dispose(): void {
       ac.abort();

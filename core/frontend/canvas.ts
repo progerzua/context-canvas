@@ -1,7 +1,9 @@
+import { parseTourHash } from "./pure/tour.js";
 // Reusable Canvas view instance: mountCanvas(root, inputs) -> CanvasInstance.
 // Zero document.getElementById, zero document.querySelectorAll, zero document.body mutations:
 // every DOM node, CSS class, pointer coordinate, popup clamp, hotkey, SVG ID, ResizeObserver,
 // animation, and store subscription is strictly scoped to `root` and released by `dispose()`.
+import { english } from "./static-ui.js";
 import type { CanvasSnapshot, Pos } from "../state/dist/commands.js";
 import { createArrowMenu } from "./arrows.js";
 import {
@@ -78,6 +80,7 @@ export interface StandaloneCanvasOptions {
   keys: StorageKeys;
   inWorkspace?: boolean;
   splitBridge?: SplitBridge;
+  followTourHash?: boolean;
   initialTour?: { id: string; stepIndex: number } | null;
   onTourHashChange?: (tourId: string | null, stepIndex: number) => void;
   updateDocumentTitle?: boolean;
@@ -373,6 +376,9 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   const pinNoteDrafts = new Map<string, string>();
   const pinNoteTimers = new Map<string, number>();
   let copyPinsTimer = 0;
+  let manualCopy: HTMLLabelElement | null = null;
+  const clearManualCopy = () => { manualCopy?.remove(); manualCopy = null; };
+  signal.addEventListener("abort", clearManualCopy, { once: true });
 
   const currentPins = (): readonly PinData[] => (projectBridge ? projectBridge.getPins() : standalonePins);
 
@@ -403,7 +409,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
 
   const inTile = root.closest(".tile-host") !== null;
   let noteNewPin: (n: number) => void = () => {};
-  const copyPinsLabel = (): string => (inTile ? "Копія" : "Скопіювати мітки");
+  const copyPinsLabel = (): string => english ? "Copy pins" : (inTile ? "Копія" : "Скопіювати мітки");
   if (inTile) {
     dom.pinpanel.classList.add("pin-folded");
     dom.copypins.textContent = copyPinsLabel();
@@ -448,6 +454,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
 
   const renderPins = (): void => {
     if (disposed) return;
+    clearManualCopy();
     renderPinsDom(dom, currentPins(), pinText, PROJECT ? pinNoteDrafts : undefined);
     if (!inTile) return;
     const n = currentPins().length;
@@ -566,19 +573,34 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     "click",
     async () => {
       const text = currentPins().map(pinText).join("\n");
+      clearTimeout(copyPinsTimer);
+      dom.copypins.textContent = copyPinsLabel();
+      clearManualCopy();
       try {
         await navigator.clipboard.writeText(text);
       } catch {
+        // A sandbox can deny both clipboard APIs. Keep the text selected for
+        // manual copying instead of acknowledging a write that never happened.
+        if (disposed) return;
+        const label = document.createElement("label");
+        label.className = "pin-copy-fallback";
+        label.textContent = english
+          ? "Automatic copy unavailable. Press Ctrl+C or Cmd+C."
+          : "Автоматичне копіювання недоступне. Натисніть Ctrl+C або Cmd+C.";
         const ta = document.createElement("textarea");
+        ta.readOnly = true;
         ta.value = text;
-        document.body.appendChild(ta);
+        label.append(ta);
+        dom.pinlist.before(label);
+        manualCopy = label;
+        ta.focus();
         ta.select();
-        document.execCommand("copy");
-        ta.remove();
+        try { if (!document.execCommand("copy")) return; }
+        catch { return; }
+        clearManualCopy();
       }
       if (disposed) return;
-      dom.copypins.textContent = inTile ? "Готово" : "Скопійовано";
-      clearTimeout(copyPinsTimer);
+      dom.copypins.textContent = english ? "Copied" : inTile ? "Готово" : "Скопійовано";
       copyPinsTimer = window.setTimeout(() => {
         copyPinsTimer = 0;
         if (!disposed) dom.copypins.textContent = copyPinsLabel();
@@ -704,8 +726,8 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   if (inputs.compact || splitBridge?.inPane) {
     root.classList.add("pane");
     if (splitBridge?.inPane) {
-      dom.splitBtn.innerHTML = "▣ Одна панель <kbd>S</kbd>";
-      dom.splitBtn.title = "Повернутись до однієї панелі";
+      dom.splitBtn.innerHTML = english ? "▣ Single pane <kbd>S</kbd>" : "▣ Одна панель <kbd>S</kbd>";
+      dom.splitBtn.title = english ? "Return to one pane" : "Повернутись до однієї панелі";
     }
   }
   if (splitBridge) {
@@ -784,15 +806,15 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     const last = i === tour.steps.length - 1;
     const ti = TOURS.indexOf(tour);
     const nextTour = TOURS[ti + 1];
-    dom.tname.textContent = `Тур ${ti + 1} · ${tour.title}`;
+    dom.tname.textContent = `${english ? "Tour" : "Тур"} ${ti + 1} · ${tour.title}`;
     dom.tcount.textContent =
-      `${i + 1} / ${tour.steps.length}` + (nParts > 1 ? ` · частина ${part + 1} з ${nParts}` : "");
+      `${i + 1} / ${tour.steps.length}` + (nParts > 1 ? (english ? ` · part ${part + 1} of ${nParts}` : ` · частина ${part + 1} з ${nParts}`) : "");
     dom.ttitle.textContent = st.title;
     dom.tcap.textContent = st.caption;
     dom.toursNote.hidden = !st.note;
     dom.toursNote.textContent = st.note || "";
     dom.tprev.disabled = i === 0 && part === 0;
-    dom.tnext.textContent = tourNextLabel(part, nParts, last, nextTour ? nextTour.title : null);
+    dom.tnext.textContent = tourNextLabel(part, nParts, last, nextTour ? nextTour.title : null, english);
     dom.steps.innerHTML = tour.steps
       .map((s, k) => `<li data-k="${k}"${k === i ? ' class="cur"' : ""}>${escHtml(s.title)}</li>`)
       .join("");
@@ -831,6 +853,15 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     drawWires();
     notifyTourHash();
   };
+
+  if (standalone?.followTourHash) {
+    window.addEventListener("hashchange", () => {
+      const target = parseTourHash(location.hash);
+      if (!target) { if (tour) exitTour(); return; }
+      if (target.id === tour?.id && target.stepIndex === stepIdx) return;
+      if (TOURS.some(t => t.id === target.id)) startTour(target.id, target.stepIndex);
+    }, { signal });
+  }
 
   const nextStep = (): void => {
     if (!tour) return;
@@ -896,7 +927,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   // ---------- gestures ----------
   let releaseHold: (() => void) | null = null;
   const modeCompact = dom.toolbar.querySelector<HTMLButtonElement>("[data-role='mode-compact']");
-  const modeLabel: Record<string, string> = { pan: "Рух", copy: "Копія", pin: "Мітки" };
+  const modeLabel: Record<string, string> = english ? { pan: "Pan", copy: "Copy", pin: "Pins" } : { pan: "Рух", copy: "Копія", pin: "Мітки" };
   const gestures = createGestures({
     root,
     viewport: dom.viewport,
