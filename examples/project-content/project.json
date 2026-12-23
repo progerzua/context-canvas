@@ -1,0 +1,9 @@
+{
+  "format": "canvas-project/1",
+  "id": "content",
+  "title": "Код, документ і журнал",
+  "imports": [ { "review": "../demo-content", "as": "c" } ],
+  "canvases": [
+    { "id": "all", "title": "Усі блоки", "placements": [ "c/E1", "c/C1", "c/C2", "c/T1", "c/T2", "c/Q1" ] }
+  ]
+}

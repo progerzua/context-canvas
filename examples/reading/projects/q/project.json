@@ -1,0 +1,14 @@
+{
+  "format": "canvas-project/1",
+  "id": "q",
+  "title": "Q · інший проєкт із власним C1",
+  "sources": {
+    "main": { "repo": "../../../fixture/repo", "head": "v2" }
+  },
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "shop/cart.py", "lines": [[9, 19]] }
+  ],
+  "canvases": [
+    { "id": "a", "title": "A · той самий id Collection в іншому Project", "placements": ["C1"] }
+  ]
+}

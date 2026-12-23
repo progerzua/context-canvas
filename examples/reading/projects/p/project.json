@@ -1,0 +1,24 @@
+{
+  "format": "canvas-project/1",
+  "id": "p",
+  "title": "P · читання аргументу",
+  "sources": {
+    "main": { "repo": "../../../fixture/repo", "base": "v1", "head": "v2" }
+  },
+  "authors": {
+    "author": { "name": "Автор", "color": "#0969da" }
+  },
+  "imports": [
+    { "review": "../../ns", "as": "ns" }
+  ],
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[8, 23]], "note": "гроші, податок і знижка" },
+    { "id": "E1", "kind": "explain", "title": "Чому Decimal", "html": "<p>Суми округлюються до центів в одному місці: <code>money()</code>.</p>" },
+    { "id": "C2", "kind": "code", "path": "shop/cart.py", "lines": "all" },
+    { "id": "N1", "kind": "comment", "author": "author", "label": "Питання", "html": "<p>Знижка до податку — чи так у чеках?</p>" }
+  ],
+  "canvases": [
+    { "id": "a", "title": "A · межа знижки", "placements": ["C1", "E1", "ns/C1", "N1"] },
+    { "id": "b", "title": "B · кошик", "placements": ["C2", "ns/C2", "C1"] }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "format": "canvas-project/1",
+  "id": "q",
+  "title": "q · інший Project із власними C1 і Q1",
+  "sources": {
+    "main": { "repo": "../../../fixture/repo", "head": "v2" }
+  },
+  "authors": {
+    "reviewer": { "name": "Рев’юер", "color": "#8250df" }
+  },
+  "blocks": [
+    { "id": "Q1", "kind": "comment", "author": "reviewer", "label": "Інше питання", "html": "<p>Див. [[C1:14-15|суму]].</p>" },
+    { "id": "C1", "kind": "code", "path": "shop/cart.py", "lines": [[9, 19]] }
+  ],
+  "canvases": [
+    { "id": "a", "title": "a · той самий id в іншому Project", "placements": ["Q1", "C1"] }
+  ]
+}

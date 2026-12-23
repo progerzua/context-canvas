@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/* The workspace start page: projects and their canvases on the left, the chosen canvas in the frame. */
+:root { --bg: #f4f3ef; --side: #ffffff; --text: #1f2328; --muted: #59636e; --border: #d0d7de; --sel: #ddf4ff; --sel-bar: #0969da; --hover: rgba(0,0,0,.04); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1014; --side: #161b22; --text: #e6edf3; --muted: #9198a1; --border: #30363d; --sel: #1f2a3a; --sel-bar: #58a6ff; --hover: rgba(255,255,255,.05); } }
+:root[data-theme="dark"] { --bg: #0e1014; --side: #161b22; --text: #e6edf3; --muted: #9198a1; --border: #30363d; --sel: #1f2a3a; --sel-bar: #58a6ff; --hover: rgba(255,255,255,.05); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+#wrap { display: flex; height: 100vh; }
+#side { width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: auto; }
+#side h1 { font-size: 16px; margin: 0; padding: 16px 16px 10px; }
+#side h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 16px 6px; font-weight: 600; }
+#side ul { list-style: none; margin: 0; padding: 0 8px; }
+#side button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; border-left: 3px solid transparent; }
+#side button:hover { background: var(--hover); }
+#side button[aria-current="true"] { background: var(--sel); border-left-color: var(--sel-bar); font-weight: 600; }
+#side small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+#side .foot { margin-top: auto; padding: 12px 16px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
+#main { flex: 1; position: relative; min-width: 0; }
+#frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+@media (max-width: 640px) { #side { width: 180px; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <nav id="side" aria-label="Робочий простір">
+    <h1 id="wstitle"></h1>
+    <h2 id="ph">Проєкти</h2>
+    <ul id="projects"></ul>
+    <h2 id="ch">Канваси</h2>
+    <ul id="canvases"></ul>
+    <div class="foot" id="foot"></div>
+  </nav>
+  <main id="main"><iframe id="frame" title="Канвас"></iframe></main>
+</div>
+<script>
+const WS = /*__WS__*/null;
+const theme = new URLSearchParams(location.hash.slice(1)).get("theme");
+if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+// Stored here: the active project, and the last canvas of each project. Each canvas page stores its own view
+// under <storageKey>:view:<canvas id>:v1 (it gets the key and its id in the frame's URL).
+const KEY_PROJECT = WS.storageKey + ":project:v1", KEY_LAST = WS.storageKey + ":last-canvas:v1";
+const load = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const frame = document.getElementById("frame");
+const project = id => WS.projects.find(p => p.id === id);
+// The current state, also read by the browser checks.
+const state = { project: null, canvas: null };
+
+function canvasUrl(c) {
+  // ?canvas= makes every canvas a separate load, even two canvases of the same review page.
+  const h = new URLSearchParams({ ws: WS.storageKey, canvas: c.id });
+  if (theme) h.set("theme", theme);
+  return `${c.page}?canvas=${encodeURIComponent(c.id)}#${h}`;
+}
+function render() {
+  document.getElementById("projects").innerHTML = WS.projects.map(p =>
+    `<li><button type="button" data-project="${esc(p.id)}" aria-current="${p.id === state.project}">${esc(p.title)}${p.subtitle ? `<small>${esc(p.subtitle)}</small>` : ""}</button></li>`).join("");
+  const p = project(state.project);
+  document.getElementById("ch").textContent = `Канваси · ${p.title}`;
+  document.getElementById("canvases").innerHTML = p.canvases.map(c =>
+    `<li><button type="button" data-canvas="${esc(c.id)}" aria-current="${c.id === state.canvas}">${esc(c.title)}<small>${esc(c.reviewTitle)}</small></button></li>`).join("");
+}
+function openCanvas(id) {
+  const p = project(state.project), c = p.canvases.find(c => c.id === id) || p.canvases[0];
+  state.canvas = c.id;
+  const last = load(KEY_LAST) || {}; last[p.id] = c.id; save(KEY_LAST, last);
+  const url = canvasUrl(c);
+  if (frame.getAttribute("src") !== url) frame.setAttribute("src", url);
+  document.title = `${c.title} · ${WS.title}`;
+  render();
+}
+function openProject(id) {
+  if (!project(id)) id = WS.projects[0].id;
+  state.project = id; save(KEY_PROJECT, id);
+  // A project returns to its last active canvas; the first time, to its first canvas.
+  openCanvas((load(KEY_LAST) || {})[id]);
+}
+document.getElementById("side").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.project) openProject(b.dataset.project);
+  else if (b.dataset.canvas) openCanvas(b.dataset.canvas);
+});
+document.getElementById("wstitle").textContent = WS.title;
+document.getElementById("foot").textContent = `Проєктів: ${WS.projects.length} · канвасів: ${WS.projects.reduce((n, p) => n + p.canvases.length, 0)}`;
+openProject(load(KEY_PROJECT));
+</script>
+</body>
+</html>

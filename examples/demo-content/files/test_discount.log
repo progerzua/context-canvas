@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+collected 3 items
+
+tests/test_pricing.py::test_discount_in_range PASSED                     [ 33%]
+tests/test_pricing.py::test_discount_out_of_range PASSED                 [ 66%]
+tests/test_pricing.py::test_discount_100 FAILED                          [100%]
+
+=================================== FAILURES ===================================
+______________________________ test_discount_100 _______________________________
+    assert discount(10, 100) == 0
+E   AssertionError: assert Decimal('0.00') == 0
+========================= 1 failed, 2 passed in 0.03s ==========================

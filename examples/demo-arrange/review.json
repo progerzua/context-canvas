@@ -1,0 +1,32 @@
+{
+  "format": "canvas-review/1",
+  "id": "shop-arrange",
+  "title": "Shop · arrange: кілька коментарів і тест біля одного файлу",
+  "sources": { "main": { "repo": "../fixture/repo", "base": "v1", "head": "v2" } },
+  "authors": {
+    "reviewer": { "name": "Рев'юер", "color": { "light": "#8250df", "dark": "#b392f0" } },
+    "run": { "name": "Тести", "color": { "light": "#6b6f00", "dark": "#c9cc5b" } }
+  },
+  "blocks": [
+    { "id": "E1", "kind": "explain", "title": "Що читати", "html": "<p>Зліва весь pricing.py, праворуч від нього — питання й тест на висоті рядків, про які вони. Далі cart.py зі своїм питанням.</p>" },
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": "all" },
+    { "id": "C2", "kind": "code", "path": "shop/cart.py", "lines": "all" },
+    { "id": "Q1", "kind": "comment", "author": "reviewer", "label": "Чому str()?", "html": "<p>Навіщо Decimal(str(value)), а не Decimal(value)?</p>", "refs": [["C1:9", "money()"]] },
+    { "id": "Q2", "kind": "comment", "author": "reviewer", "label": "Округлення двічі?", "html": "<p>line_total округлює ціну, with_tax — суму. Чи не набігає похибка?</p>", "refs": [["C1:13", "line_total"], ["C1:17", "with_tax"]] },
+    { "id": "Q3", "kind": "comment", "author": "reviewer", "label": "Межі знижки", "html": "<p>100% — валідно?</p>", "refs": [["C1:21-22", "перевірка"]] },
+    { "id": "R1", "kind": "comment", "author": "run", "label": "Тест · знижка поза межами", "badge": "ran", "html": "<p><b>Твердження:</b> discount(10, 101) кидає ValueError.</p><p><b>Результат:</b> так.</p>", "refs": [["C1:21-22", "межа"]] },
+    { "id": "Q4", "kind": "comment", "author": "reviewer", "label": "qty = 0?", "html": "<p>Нуль теж відкидаємо?</p>", "refs": [["C2:10-11", "перевірка qty"]] },
+    { "id": "E2", "kind": "explain", "title": "Не згаданий в arrange", "html": "<p>Цей блок arrange не згадує: він стає на вільне місце за загальними правилами.</p>" }
+  ],
+  "arrange": {
+    "rows": [["E1"]],
+    "columns": [["C1"], ["C2"]],
+    "near": { "Q1": "C1:9", "Q2": "C1:13", "Q3": "C1:21", "R1": "C1:22", "Q4": "C2:10" }
+  },
+  "tours": [
+    { "id": "read", "title": "Читання", "steps": [
+      { "focus": ["E1"], "caption": "Що де стоїть." },
+      { "focus": ["C1:20-23", "Q3", "R1"], "caption": "Межі знижки: питання і тест біля рядків." }
+    ]}
+  ]
+}

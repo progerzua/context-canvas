@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Колекції · local</title>
+<script>
+try {
+  var savedTheme = localStorage.getItem("workspace-theme");
+  document.documentElement.setAttribute("data-theme", savedTheme === "light" ? "light" : "dark");
+} catch (e) {
+  document.documentElement.setAttribute("data-theme", "dark");
+}
+</script>
+<style>/*__STYLES__*/</style>
+<style>/*__ARTICLE_CSS__*/</style>
+<style>
+.tile-host .tile-canvas > .sq-article { flex: 1 1 auto; height: auto; min-height: 0; }
+.tile-host .tile-block { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.tile-host .tile-choice {
+  position: absolute; inset: 0; z-index: 6; cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--text); border: 2px solid var(--tour); font: 600 16px/1.3 -apple-system, system-ui, sans-serif;
+}
+.tile-host .tile-choice:focus-visible { outline: 3px solid var(--tour); outline-offset: -8px; }
+.tile-host .tile-choice-flash { animation: sq-peek-flash 1.2s ease-out; }
+.tile-host .tile-block-note { margin: 4px 8px; color: var(--muted); font-size: 13px; }
+</style>
+<style>
+.ws-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; background: var(--bg); color: var(--text); }
+.ws-bar {
+  height: 44px; flex: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 0 10px;
+  background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; z-index: 30; min-width: 0;
+}
+.ws-bar button, .ws-bar label { white-space: nowrap; flex: none; }
+.ws-bar .ws-short { display: none; }
+.ws-bar #ws-collection { display: inline-block; max-width: 14em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+@media (max-width: 720px) {
+  .ws-bar { gap: 6px; padding: 0 8px; }
+  .ws-bar .ws-long { display: none; }
+  .ws-bar .ws-short { display: inline; }
+  .ws-bar #ws-collection { max-width: 7em; }
+}
+.ws-bar .meta { color: var(--muted); font-size: 12px; }
+.ws-bar .sp { margin-left: auto; }
+@media (max-width: 600px) {
+  .ws-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    height: auto; padding: 6px 8px; gap: 4px 6px;
+  }
+  .ws-bar .meta { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .ws-bar #ws-project, .ws-bar #ws-collection { flex: 1; min-width: 0; max-width: none; }
+  .ws-bar span.sp { display: none; }
+  #ws-create:not([hidden]) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+  #ws-create-title { flex: 1 1 100%; min-width: 0; }
+  .ws-bar #ws-theme { grid-area: 4 / 1 / 5 / -1; justify-self: start; margin-left: 0; }
+  .ws-bar #ws-status { grid-area: 4 / 1 / 5 / -1; justify-self: end; max-width: calc(100% - 82px); overflow-wrap: anywhere; }
+  .ws-bar #ws-new-project, .ws-bar #ws-new-collection { grid-column: 2; }
+}
+.ws-bar select, .ws-bar button {
+  font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text);
+}
+#ws-collection { color: var(--text); font-weight: 650; }
+#ws-status { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
+#ws-status[data-state="saved"] { color: var(--muted); }
+#ws-status[data-state="pending"] { color: #9a6700; border-color: #d4a72c; }
+#ws-status[data-state="error"], #ws-status[data-state="offline"] { color: #cf222e; border-color: #cf222e; }
+#workspace-root { flex: 1; position: relative; min-height: 0; background: var(--bg); }
+.tile-reading { margin: 16px; color: var(--text); }
+#ws-message { padding: 24px; color: var(--muted); }
+#ws-message[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="ws-shell" data-page="workspace">
+  <header class="ws-bar">
+    <label class="meta">Проєкт: <select id="ws-project"></select></label>
+    <button type="button" id="ws-new-project" title="Новий проєкт" aria-label="Новий проєкт"><span class="ws-long">+ Проєкт</span><span class="ws-short" aria-hidden="true">+</span></button>
+    <span class="meta">Колекція <span id="ws-collection"></span></span>
+    <button type="button" id="ws-new-collection" title="Нова колекція" aria-label="Нова колекція"><span class="ws-long">+ Колекція</span><span class="ws-short" aria-hidden="true">+</span></button>
+    <form id="ws-create" hidden>
+      <input id="ws-create-title" aria-label="Назва" required maxlength="80">
+      <button type="submit">Створити</button>
+      <button type="button" id="ws-create-cancel">Скасувати</button>
+    </form>
+    <span class="sp"></span>
+    <button type="button" id="ws-theme" class="sp" aria-label="Тема">Світла</button>
+    <span id="ws-status" data-state="offline" title="">немає з'єднання</span>
+  </header>
+  <div id="ws-message" hidden></div>
+  <section id="workspace-root" aria-label="Панелі колекції"></section>
+</div>
+<script>
+/*__FRONTEND__*/
+</script>
+<script type="module">
+const F = window.__canvasFrontend;
+const $ = id => document.getElementById(id);
+function paintTheme() {
+  const btn = $("ws-theme");
+  if (!btn) return;
+  const dark = document.documentElement.getAttribute("data-theme") !== "light";
+  btn.textContent = dark ? "Світла" : "Темна";
+  btn.setAttribute("aria-pressed", dark ? "true" : "false");
+}
+$("ws-theme").addEventListener("click", () => {
+  const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("workspace-theme", next); } catch {}
+  paintTheme();
+});
+paintTheme();
+const say = text => { $("ws-message").hidden = !text; $("ws-message").textContent = text || ""; };
+
+const hashToken = new URLSearchParams(location.hash.slice(1)).get("token");
+if (hashToken) {
+  history.replaceState(null, "", location.pathname + location.search);
+  await fetch("/api/login", { method: "POST", headers: { authorization: `Bearer ${hashToken}`, "content-type": "application/json" }, body: "{}" });
+}
+
+const api = async path => {
+  const r = await fetch(path, { credentials: "same-origin" });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw Object.assign(new Error(body?.error || `HTTP ${r.status}`), { status: r.status, details: body?.details });
+  return body;
+};
+
+const transport = {
+  async post(path, body) {
+    const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  },
+  events(query, on) {
+    const es = new EventSource(`/api/events?${query}`);
+    es.onopen = () => on.open();
+    for (const name of ["snapshot", "projects", "hold", "catalog"]) es.addEventListener(name, e => on.message(name, JSON.parse(e.data)));
+    es.onerror = () => { es.close(); on.error(); };
+    return () => es.close();
+  },
+};
+
+const { createServerClient } = await import("/app/client.js");
+const { createWorkspaceHost, bindPaneDispose } = await import("/app/workspace.js");
+const session = `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const client = createServerClient({
+  transport,
+  session,
+  timers: { after: (ms, fn) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); } },
+  disposedError: id => new F.PortDisposedError(id),
+});
+
+const host = createWorkspaceHost({
+  fetchPage: project => api(`/api/page?project=${encodeURIComponent(project)}`),
+  forCanvas: (project, canvas) => client.forCanvas(project, canvas),
+  viewKey: (project, canvas, paneId) => F.paneViewKey(`workspace:${project}`, `${project}~${canvas}`, paneId),
+  say,
+});
+
+let projects = [];
+let projectId = null;
+let tiling = null;
+let refreshWave = 0;
+let remountCount = 0;
+const instances = new Map();
+const blockShows = new Map();
+const recent = [];
+
+const showStatus = s => {
+  const el = $("ws-status");
+  const state = !s.connected ? "offline" : s.pending ? "pending" : s.lastError ? "error" : "saved";
+  el.dataset.state = state;
+  el.textContent = state === "offline" ? "немає з'єднання" + (s.pending ? ` · не збережено (${s.pending})` : "")
+    : state === "pending" ? `не збережено (${s.pending})`
+    : state === "error" ? "помилка запису" : "збережено";
+  el.title = s.lastError || "";
+};
+client.onStatus(showStatus);
+showStatus(client.status());
+
+const fill = (sel, items, value) => {
+  sel.innerHTML = items.map(i => `<option value="${F.escHtml(i.id)}">${F.escHtml(i.title)}</option>`).join("");
+  if (value) sel.value = value;
+};
+const loadView = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+const saveView = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+function storedReading(project, collection, paneId) {
+  return F.takeReadingRecord(
+    k => loadView(k),
+    (k, v) => saveView(k, v),
+    k => { try { localStorage.removeItem(k); } catch {} },
+    project, collection, paneId,
+  );
+}
+function pushLeaving(paneId, fromKind, next) {
+  if (!projectId || !tiling) return;
+  const leaf = F.leavesOf(tiling.getTiling()).find(l => l.paneId === paneId);
+  if (!leaf) return;
+  const leaving = leaf.view.canvasId;
+  const dest = F.backRecordCollection(leaving, next && next.canvasId);
+  const source = storedReading(projectId, leaving, paneId);
+  const place = placeOf(fromKind, F.loadReading(source.raw));
+  const onto = storedReading(projectId, dest, paneId);
+  saveView(onto.key, F.remember(F.loadReading(onto.raw), place));
+}
+const placeOf = (kind, reading) => kind === "sequential" ? { kind, state: reading.sequential }
+  : kind === "block" ? { kind, address: reading.block } : { kind: "spatial" };
+function popReading(paneId) {
+  if (!tiling || !projectId) return;
+  const leaf = F.leavesOf(tiling.getTiling()).find(l => l.paneId === paneId);
+  if (!leaf) return;
+  const { key, raw } = storedReading(projectId, leaf.view.canvasId, paneId);
+  const popped = F.recall(F.loadReading(raw));
+  if (!popped) return;
+  const home = F.blockReturnCollection(popped.place, leaf.view.canvasId);
+  if (home) {
+    const addr = popped.place.address;
+    const backHome = storedReading(projectId, home, paneId);
+    saveView(backHome.key, F.restorePlace(F.loadReading(backHome.raw), popped.place));
+    saveView(key, popped.reading);
+    tiling.setView(paneId, {
+      projectId: addr && typeof addr.project === "string" && addr.project ? addr.project : projectId,
+      canvasId: home,
+      kind: "block",
+    });
+    return;
+  }
+  saveView(key, F.restorePlace(popped.reading, popped.place));
+  tiling.setKind(paneId, popped.place.kind);
+  if (popped.place.kind === "block") {
+    const show = blockShows.get(paneId);
+    if (show) show(F.loadReading(loadView(key)).block, popped.place.scroll);
+  }
+}
+function pageBlocks() {
+  const page = host.cached(projectId);
+  return page && Array.isArray(page.blocks) ? page.blocks : [];
+}
+const linkIndexes = new WeakMap();
+function linkIndex() {
+  const page = host.cached(projectId);
+  if (!page || !Array.isArray(page.blocks)) return null;
+  const cached = linkIndexes.get(page);
+  if (cached) return cached;
+  const id = page.project && page.project.id || projectId;
+  const built = F.buildLinkIndex(id, Array.isArray(page.links) ? page.links : [], page.blocks.map(b => b.id));
+  linkIndexes.set(page, built);
+  return built;
+}
+function blockName(gid) {
+  const block = pageBlocks().find(item => item.id === gid);
+  if (!block) return "";
+  if (block.title) return block.title;
+  if (block.label) return block.label;
+  const path = typeof block.path === "string" ? block.path.split("/").pop() : "";
+  return path || "";
+}
+function peekMode() {
+  try { return localStorage.getItem("workspace-peek-mode") === "replace" ? "replace" : "append"; }
+  catch { return "append"; }
+}
+function setPeekMode(mode) {
+  try { localStorage.setItem("workspace-peek-mode", mode); } catch {}
+  window.dispatchEvent(new CustomEvent("workspace-peek-mode", { detail: mode }));
+}
+function readingRaw(key) {
+  const value = loadView(key);
+  return value && typeof value === "object" ? value : {};
+}
+function provenanceMap() {
+  const map = new Map();
+  for (const block of pageBlocks()) {
+    if (block.provenance) map.set(block.id, { ok: true, value: block.provenance });
+    else map.set(block.id, { ok: false, errors: [block.unavailable && block.unavailable.message || "походження не визначено"] });
+  }
+  return map;
+}
+function loadMaterial(address, signal) {
+  return new Promise(resolve => {
+    const give = () => {
+      if (signal.aborted) return;
+      if (!address || address.project !== projectId) {
+        resolve({ status: "unavailable", reason: "unavailable-address", message: "інший проєкт не відкривається" });
+        return;
+      }
+      const block = pageBlocks().find(b => b.id === address.block) || null;
+      resolve(F.materialPayload(block, address));
+    };
+    give();
+  });
+}
+let choosing = null;
+function endChoice(commitId) {
+  const current = choosing;
+  choosing = null;
+  document.querySelectorAll(".tile-choice").forEach(el => el.remove());
+  if (!current) return;
+  if (current.trigger && current.trigger.focus) current.trigger.focus({ preventScroll: true });
+  if (commitId == null) {
+    if (current.wasMax && tiling) tiling.maximize(current.wasMax);
+    return;
+  }
+  if (!tiling || !projectId || !current.address || current.address.project !== projectId) return;
+  const leaves = F.leavesOf(tiling.getTiling());
+  const source = leaves.find(l => l.paneId === current.sourceId);
+  if (!source || source.view.projectId !== current.address.project || source.view.canvasId !== current.address.collection) return;
+  let target = commitId === "split" ? null : commitId;
+  if (target && !leaves.some(l => l.paneId === target && l.paneId !== current.sourceId && l.view.projectId === current.address.project && l.view.canvasId === current.address.collection)) return;
+  if (!target) {
+    const before = new Set(leaves.map(l => l.paneId));
+    const split = tiling.split(current.sourceId, "row");
+    if (!split.ok) return;
+    target = F.leavesOf(tiling.getTiling()).find(l => !before.has(l.paneId))?.paneId;
+  }
+  if (!target) return;
+  const doc = tiling.getTiling();
+  if (doc.maximizedPaneId && doc.maximizedPaneId !== target) tiling.restore();
+  const leaf = F.leavesOf(tiling.getTiling()).find(l => l.paneId === target);
+  if (!leaf || leaf.view.projectId !== current.address.project || leaf.view.canvasId !== current.address.collection) return;
+  const { key, raw } = storedReading(projectId, leaf.view.canvasId, target);
+  const reading = F.loadReading(raw);
+  const from = leaf.view.kind || "spatial";
+  saveView(key, { ...F.remember(reading, placeOf(from, reading)), block: current.address });
+  tiling.setKind(target, "block");
+  const pane = document.querySelector(`[data-pane-id="${CSS.escape(target)}"]`);
+  if (pane) {
+    pane.classList.add("tile-choice-flash");
+    setTimeout(() => pane.classList.remove("tile-choice-flash"), 1200);
+  }
+}
+function choosePane(sourceId, address, trigger) {
+  if (choosing) endChoice(null);
+  if (!tiling || !projectId || !address || address.project !== projectId) return;
+  const leaves = F.leavesOf(tiling.getTiling());
+  const source = leaves.find(l => l.paneId === sourceId);
+  if (!source || source.view.canvasId !== address.collection || source.view.projectId !== address.project) return;
+  const wasMax = tiling.getTiling().maximizedPaneId;
+  if (wasMax) tiling.restore();
+  const same = leaves.filter(l => l.paneId !== sourceId && l.view.projectId === address.project && l.view.canvasId === address.collection);
+  choosing = { sourceId, address, trigger, wasMax };
+  const paint = (paneId, label, commit, index) => {
+    const pane = document.querySelector(`[data-pane-id="${CSS.escape(paneId)}"]`);
+    if (!pane) return;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tile-choice";
+    btn.textContent = label;
+    if (index) btn.dataset.choice = String(index);
+    btn.addEventListener("click", event => { event.stopPropagation(); endChoice(commit); });
+    pane.append(btn);
+  };
+  same.forEach((leaf, i) => paint(leaf.paneId, `Відкрити тут · ${i + 1}`, leaf.paneId, i + 1));
+  if (!same.length) paint(sourceId, "Розділити і відкрити", "split", 1);
+  const first = document.querySelector(".tile-choice");
+  if (!first) { endChoice(null); return; }
+  first.focus();
+}
+document.addEventListener("keydown", event => {
+  if (!choosing) return;
+  if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); endChoice(null); return; }
+  if (/^[1-9]$/.test(event.key)) {
+    const btn = document.querySelector(`.tile-choice[data-choice="${event.key}"]`);
+    if (!btn) return;
+    event.preventDefault();
+    btn.click();
+  }
+}, true);
+function openBeside(sourceId, address) {
+  if (!tiling || !projectId || !address || address.project !== projectId) return;
+  const leaves = F.leavesOf(tiling.getTiling());
+  const source = leaves.find(l => l.paneId === sourceId);
+  if (!source || source.view.canvasId !== address.collection) return;
+  const same = leaves.filter(l => l.paneId !== sourceId && l.view.projectId === address.project && l.view.canvasId === address.collection);
+  let target = null;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    if (same.some(l => l.paneId === recent[i])) { target = recent[i]; break; }
+  }
+  if (!target) {
+    const before = new Set(leaves.map(l => l.paneId));
+    const split = tiling.split(sourceId, "row");
+    if (!split.ok) return;
+    target = F.leavesOf(tiling.getTiling()).find(l => !before.has(l.paneId))?.paneId;
+  } else if (tiling.getTiling().maximizedPaneId && tiling.getTiling().maximizedPaneId !== target) {
+    tiling.restore();
+  }
+  if (!target) return;
+  const leaf = F.leavesOf(tiling.getTiling()).find(l => l.paneId === target);
+  if (!leaf) return;
+  const { key, raw } = storedReading(projectId, leaf.view.canvasId, target);
+  const reading = F.loadReading(raw);
+  const from = leaf.view.kind || "spatial";
+  saveView(key, { ...F.remember(reading, placeOf(from, reading)), block: address });
+  tiling.setKind(target, "block");
+}
+function shell(paneId, element) {
+  return {
+    paneId, root: element, ready: Promise.resolve(),
+    focus() { return false; }, fit() {}, resize() {},
+    getView() { return { x: 0, y: 0, s: 1 }; }, getSnapshot() { return null; }, setTheme() {},
+  };
+}
+function blockPane(paneId, element, view) {
+  element.style.display = "flex";
+  element.style.flexDirection = "column";
+  element.replaceChildren();
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "tile-back";
+  back.textContent = "Назад";
+  back.addEventListener("click", () => popReading(paneId));
+  const slot = document.createElement("div");
+  slot.className = "tile-block";
+  const note = document.createElement("p");
+  note.className = "tile-block-note";
+  element.append(back, note, slot);
+  let handle = null;
+  let disposed = false;
+  let ac = new AbortController();
+  // Membership is already in the confirmed snapshot. Unknown is not an empty collection.
+  const memberPort = client.forCanvas(view.projectId, view.canvasId);
+  let members = null;
+  let shownAddress = null;
+  let shownPayload = { status: "loading" };
+  const liveLists = (gid) => {
+    const index = linkIndex();
+    return index && members ? F.linksOf(index, gid, { members }) : null;
+  };
+  const show = (address, scroll) => {
+    ac.abort();
+    ac = new AbortController();
+    handle?.dispose();
+    handle = null;
+    shownAddress = null;
+    note.textContent = "";
+    if (!address || address.project !== view.projectId || address.collection !== view.canvasId) {
+      slot.replaceChildren();
+      slot.textContent = "Збережена адреса блока недоступна для цієї колекції";
+      return;
+    }
+    shownAddress = address;
+    shownPayload = { status: "loading" };
+    const lists = liveLists(address.block);
+    handle = F.mountMaterial(slot, address, shownPayload, "full", () => {}, lists);
+    const mine = ac;
+    loadMaterial(address, mine.signal).then(payload => {
+      if (!disposed && mine === ac && handle) {
+        shownPayload = payload;
+        handle.update(address, payload, "full", () => {}, liveLists(address.block));
+      }
+      if (disposed || mine !== ac || typeof scroll !== "number") return;
+      requestAnimationFrame(() => {
+        if (disposed || mine !== ac) return;
+        const lines = slot.querySelector(".material-lines");
+        if (lines) lines.scrollTop = scroll;
+      });
+    });
+  };
+  const follow = event => {
+    const button = event.target.closest && event.target.closest("[data-link]");
+    if (!button || !slot.contains(button)) return;
+    const index = linkIndex();
+    const id = button.getAttribute("data-link");
+    if (!index || !id) return;
+    if (!members) { note.textContent = "Чекаємо на склад колекції"; return; }
+    const dir = button.getAttribute("data-dir") === "in" ? "in" : "out";
+    const result = F.resolveLink(index, id, dir, {
+      ref: { project: view.projectId, collection: view.canvasId },
+      members,
+      provenance: provenanceMap(),
+    });
+    if (!result.ok) { note.textContent = result.message; return; }
+    const { key, raw } = storedReading(view.projectId, view.canvasId, paneId);
+    const reading = F.loadReading(raw);
+    const lines = slot.querySelector(".material-lines");
+    const scroll = lines ? lines.scrollTop : 0;
+    saveView(key, { ...F.remember(reading, { kind: "block", address: reading.block, scroll }), block: result.address });
+    show(result.address);
+    note.textContent = result.note || "";
+  };
+  slot.addEventListener("click", follow);
+  const { raw: blockRaw } = storedReading(view.projectId, view.canvasId, paneId);
+  const receiveMembers = snapshot => {
+    if (disposed || !snapshot) return;
+    const next = Object.keys(snapshot.placements);
+    if (members && members.length === next.length && members.every((id, i) => id === next[i])) return;
+    if (!members) note.textContent = "";
+    members = next;
+    if (handle && shownAddress) handle.update(shownAddress, shownPayload, "full", () => {}, liveLists(shownAddress.block));
+  };
+  const unsubMembers = memberPort.subscribe(receiveMembers);
+  receiveMembers(memberPort.getSnapshot());
+  show(F.loadReading(blockRaw).block);
+  const pane = shell(paneId, element);
+  pane.goBack = () => popReading(paneId);
+  blockShows.set(paneId, show);
+  pane.dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    blockShows.delete(paneId);
+    unsubMembers();
+    memberPort.dispose();
+    ac.abort();
+    handle?.dispose();
+  };
+  return pane;
+}
+function sequentialPane(paneId, element, view) {
+  element.style.display = "flex";
+  element.style.flexDirection = "column";
+  const ref = { project: view.projectId, collection: view.canvasId };
+  const { key, raw } = storedReading(view.projectId, view.canvasId, paneId);
+  const initial = F.loadReading(raw).sequential;
+  let alive = true;
+  let wave = 0;
+  const article = F.mountArticle(element, ref, initial, {
+    mountMaterial: F.mountMaterial,
+    loadMaterial,
+    open: address => openBeside(paneId, address),
+    saveState(state) {
+      const raw = readingRaw(key);
+      const sources = { ...(raw.sources || {}) };
+      sources[F.sourceKey(state.source)] = state;
+      saveView(key, { ...raw, sequential: state, sources });
+    },
+    loadState(source) {
+      const raw = readingRaw(key);
+      return raw.sources ? raw.sources[F.sourceKey(source)] ?? null : null;
+    },
+    loadPeek(source) {
+      const raw = readingRaw(key);
+      return raw.peeks ? raw.peeks[F.sourceKey(source)] ?? null : null;
+    },
+    savePeek(state) {
+      const raw = readingRaw(key);
+      const peeks = { ...(raw.peeks || {}) };
+      peeks[F.sourceKey(state.source)] = state;
+      saveView(key, { ...raw, peeks });
+    },
+    linkIndex,
+    peekMode,
+    setPeekMode,
+    blockName,
+    choosePane: (address, trigger) => choosePane(paneId, address, trigger),
+  });
+  const pull = () => {
+    const mine = ++wave;
+    api(`/api/collection?project=${encodeURIComponent(view.projectId)}&canvas=${encodeURIComponent(view.canvasId)}`).then(body => {
+      if (!alive || mine !== wave) return;
+      article.update({ state: "ready", collection: body.collection, provenance: new Map(Object.entries(body.provenance || {})) });
+    }).catch(err => {
+      if (!alive || mine !== wave) return;
+      article.update({ state: "error", message: err.message || "колекцію не прочитано" });
+    });
+  };
+  // A tour edit arrives as this Collection's snapshot, not as catalog. Pull again on that
+  // snapshot only; a later answer loses to a newer wave, and another Collection is not this port.
+  const port = client.forCanvas(view.projectId, view.canvasId);
+  const unsub = port.subscribe(() => pull());
+  pull();
+  const pane = shell(paneId, element);
+  pane.goBack = () => popReading(paneId);
+  pane.dispose = () => {
+    if (!alive) return;
+    alive = false;
+    wave += 1;
+    unsub();
+    port.dispose();
+    try {
+      const state = article.getState();
+      const raw = readingRaw(key);
+      const sources = { ...(raw.sources || {}) };
+      sources[F.sourceKey(state.source)] = state;
+      saveView(key, { ...raw, sequential: state, sources });
+    } catch {}
+    article.dispose();
+  };
+  return pane;
+}
+const treeKey = id => `workspace:${id}:tiling:v1`;
+const noteFocus = id => {
+  if (!id) return;
+  const at = recent.indexOf(id);
+  if (at >= 0) recent.splice(at, 1);
+  recent.push(id);
+};
+const catalogOf = data => data.project.canvases.map(c => ({ projectId: data.project.id, canvasId: c.id }));
+
+const labelCollections = () => {
+  for (const sel of document.querySelectorAll("#workspace-root [data-tile-canvas]")) sel.setAttribute("aria-label", "Колекція");
+};
+
+let shellPort = null;
+let shellKey = "";
+// A reading pane does not mount a canvas, so without this the header stays "немає з'єднання"
+// while the page is talking to the server. One port on the focused collection keeps the stream.
+function holdConnection(project, canvas) {
+  const key = project && canvas ? `${project}~${canvas}` : "";
+  if (key === shellKey) return;
+  if (shellPort) { shellPort.dispose(); shellPort = null; shellKey = ""; }
+  if (!key) return;
+  shellPort = client.forCanvas(project, canvas);
+  shellKey = key;
+}
+const updateCollection = doc => {
+  const data = host.cached(projectId);
+  const leaf = doc && F.leavesOf(doc).find(item => item.paneId === doc.focusedPaneId);
+  const title = leaf && data?.project?.canvases?.find(c => c.id === leaf.view.canvasId)?.title;
+  $("ws-collection").textContent = title || "";
+  holdConnection(leaf?.view.projectId || "", leaf?.view.canvasId || "");
+};
+
+const saveTree = () => {
+  if (!tiling || !projectId) return;
+  try { localStorage.setItem(treeKey(projectId), JSON.stringify(F.saveTiling(tiling.getTiling()))); } catch {}
+};
+
+const jump = (sourceId, end) => {
+  const block = end && (end.block || end.id);
+  if (!block || !tiling) return;
+  const leaves = F.leavesOf(tiling.getTiling()).filter(leaf => leaf.paneId !== sourceId);
+  const showing = leaves.filter(leaf => {
+    const snap = instances.get(leaf.paneId)?.getSnapshot();
+    return Boolean(snap && snap.placements && Object.prototype.hasOwnProperty.call(snap.placements, block));
+  });
+  let target = null;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    if (showing.some(leaf => leaf.paneId === recent[i])) { target = recent[i]; break; }
+  }
+  if (!target && showing.length) target = showing[0].paneId;
+  const other = target ? instances.get(target) : null;
+  if (!other) return;
+  tiling.focus(target);
+  other.focus(end, { remember: true, flash: true });
+};
+
+const mountTree = (data, tree) => {
+  const root = $("workspace-root");
+  const choices = data.project.canvases.map(c => ({ canvasId: c.id, title: c.title, projectId: data.project.id }));
+  tiling = F.mountTilingHost(root, tree, {
+    choices,
+    onUnmount(paneId) { instances.delete(paneId); },
+    onBeforeKind(paneId, fromKind, next) {
+      pushLeaving(paneId, fromKind, next);
+    },
+    onChange(next) {
+      noteFocus(next.focusedPaneId);
+      saveTree();
+      labelCollections();
+      updateCollection(next);
+    },
+    mount(paneId, element, view) {
+      if (view.kind === "sequential") return sequentialPane(paneId, element, view);
+      if (view.kind === "block") return blockPane(paneId, element, view);
+      const bound = host.adopt(paneId, view.projectId, view.canvasId);
+      if (!bound) throw new Error("workspace page is not loaded");
+      const canvas = bindPaneDispose(F.mountCanvas(element, {
+        data: bound.data,
+        paneId,
+        port: bound.port,
+        compact: true,
+        viewStorage: {
+          load() { return loadView(bound.viewKey); },
+          save(viewState) { saveView(bound.viewKey, viewState); },
+        },
+        onNavigateOtherPane(end) { jump(paneId, end); },
+      }), paneId, host);
+      host.track(paneId, canvas);
+      instances.set(paneId, canvas);
+      return canvas;
+    },
+  });
+  noteFocus(tiling.getTiling().focusedPaneId);
+  labelCollections();
+  updateCollection(tiling.getTiling());
+  saveTree();
+};
+
+const loadTree = (data, canvasId) => {
+  try {
+    const raw = localStorage.getItem(treeKey(data.project.id));
+    if (raw) {
+      const loaded = F.loadTiling(JSON.parse(raw), catalogOf(data));
+      if (loaded.ok) return loaded.tiling;
+    }
+  } catch { /* a damaged document starts from one pane */ }
+  const canvas = data.project.canvases.find(c => c.id === canvasId) || data.project.canvases[0];
+  const created = F.createTiling("pane-a", { projectId: data.project.id, canvasId: canvas.id });
+  if (!created.ok) throw new Error(created.reason);
+  return created.tiling;
+};
+
+const showProject = async (id, canvasId) => {
+  const ticket = host.startSwitch();
+  refreshWave += 1;
+  saveTree();
+  if (tiling) {
+    tiling.dispose();
+    tiling = null;
+    instances.clear();
+  }
+  const result = await host.finishSwitch(ticket, id);
+  if (!result.ok) return;
+  projectId = result.data.project?.id || id;
+  openCanvases = (result.data.project?.canvases || []).map(c => c.id).join("\n");
+  fill($("ws-project"), projects, projectId);
+  history.replaceState(null, "", `${location.pathname}?project=${encodeURIComponent(projectId)}`);
+  if (!result.data.project?.canvases?.length) {
+    $("ws-collection").textContent = "";
+    holdConnection("", "");
+    say("У цьому проєкті ще немає колекцій.");
+    return;
+  }
+  say("");
+  mountTree(result.data, loadTree(result.data, canvasId));
+};
+
+const refresh = async project => {
+  if (!tiling || project !== projectId) return;
+  const wave = ++refreshWave;
+  await host.remountProject(project, () => {
+    if (wave !== refreshWave || !tiling || project !== projectId) return;
+    // The reader may have changed the pane tree during the catalog request.
+    const tree = tiling.getTiling();
+    for (const [id, canvas] of instances) {
+      const key = host.viewKeyOf(id);
+      if (key) saveView(key, canvas.getView());
+    }
+    tiling.dispose();
+    tiling = null;
+    instances.clear();
+    const data = host.cached(project);
+    if (!data) return;
+    mountTree(data, tree);
+    remountCount += 1;
+  });
+};
+
+const loadProjects = async () => {
+  const r = await api("/api/projects");
+  projects = r.projects;
+  fill($("ws-project"), projects, projectId);
+};
+
+let openCanvases = "";
+const postCmd = async cmd => {
+  const r = await transport.post("/api/cmd", { cmd, role: "gui", session });
+  const result = r.body && r.body.result;
+  if (!result || !result.ok) throw new Error((result && result.message) || (r.body && r.body.error) || `HTTP ${r.status}`);
+  return result;
+};
+
+const syncProjects = async () => {
+  await loadProjects();
+  if (!projectId) return;
+  const p = projects.find(x => x.id === projectId);
+  if (!p) return;
+  const ids = p.canvases.map(c => c.id).join("\n");
+  if (ids === openCanvases) return;
+  openCanvases = ids;
+  if (!tiling) {
+    if (p.canvases.length) await showProject(projectId, p.canvases[0].id);
+    return;
+  }
+  await refresh(projectId);
+};
+
+const createProject = async title => {
+  const result = await postCmd({ kind: "project.create", id: F.opId(), title, set: "new" });
+  await loadProjects();
+  await showProject(result.project);
+  return result;
+};
+
+const createCollection = async title => {
+  if (!projectId) { say("Спочатку відкрий проєкт."); return null; }
+  const result = await postCmd({ kind: "canvas.create", id: F.opId(), project: projectId, title });
+  await syncProjects();
+  if (tiling) {
+    const paneId = tiling.getTiling().focusedPaneId;
+    const leaf = F.leavesOf(tiling.getTiling()).find(l => l.paneId === paneId);
+    const from = leaf && leaf.view.kind || "spatial";
+    const next = { projectId, canvasId: result.canvas, kind: F.collectionChangeKind(from) };
+    if (from === "block") pushLeaving(paneId, from, next);
+    tiling.setView(paneId, next);
+  }
+  return result;
+};
+
+let createKind = null;
+const closeCreate = () => {
+  createKind = null;
+  $("ws-create").hidden = true;
+  $("ws-new-project").hidden = false;
+  $("ws-new-collection").hidden = false;
+  $("ws-create-title").value = "";
+};
+const openCreate = kind => {
+  createKind = kind;
+  $("ws-new-project").hidden = true;
+  $("ws-new-collection").hidden = true;
+  $("ws-create").hidden = false;
+  $("ws-create-title").focus();
+};
+
+$("ws-new-project").addEventListener("click", () => openCreate("project"));
+$("ws-new-collection").addEventListener("click", () => openCreate("collection"));
+$("ws-create-cancel").addEventListener("click", closeCreate);
+$("ws-create").addEventListener("submit", e => {
+  e.preventDefault();
+  const title = $("ws-create-title").value.trim();
+  const kind = createKind;
+  if (!title || !kind) return;
+  closeCreate();
+  const run = kind === "project" ? createProject(title) : createCollection(title);
+  run.catch(err => say(err.message));
+});
+
+$("ws-project").addEventListener("change", () => { showProject($("ws-project").value).catch(e => say(e.message)); });
+client.onProjects(() => { syncProjects().catch(e => say(e.message)); });
+client.onCatalog(project => { refresh(project).catch(e => say(e.message)); });
+client.onReset((project, canvas) => {
+  if (!tiling || project !== projectId) return;
+  const open = F.leavesOf(tiling.getTiling()).some(leaf => leaf.view.projectId === project && leaf.view.canvasId === canvas);
+  if (open) refresh(project).catch(e => say(e.message));
+});
+window.addEventListener("pagehide", () => { saveTree(); if (tiling) tiling.dispose(); });
+
+window.__workspace = {
+  client,
+  session,
+  get tiling() { return tiling; },
+  get projectId() { return projectId; },
+  canvas: id => instances.get(id) || null,
+  openBeside,
+  showProject,
+  createProject,
+  createCollection,
+  portOf: id => host.portOf(id),
+  remounts: () => remountCount,
+};
+
+try {
+  await loadProjects();
+  const q = new URLSearchParams(location.search);
+  const id = q.get("project") || projects[0]?.id;
+  if (!id) say("Немає жодного проєкту в теці сервера.");
+  else await showProject(id, q.get("canvas"));
+} catch (e) {
+  say(e.status === 401 ? "Немає доступу: відкрий сторінку посиланням із токеном (див. README, «Local server»)." : `Помилка: ${e.message}`);
+}
+window.__settled = true;
+</script>
+</body>
+</html>

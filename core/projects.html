@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/* The projects start page: projects and the active project's canvases on the left, the canvas in a frame. */
+:root { --bg: #f4f3ef; --side: #ffffff; --text: #1f2328; --muted: #59636e; --border: #d0d7de; --sel: #ddf4ff; --sel-bar: #0969da; --hover: rgba(0,0,0,.04); --err: #d1242f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1014; --side: #161b22; --text: #e6edf3; --muted: #9198a1; --border: #30363d; --sel: #1f2a3a; --sel-bar: #58a6ff; --hover: rgba(255,255,255,.05); --err: #ff7b72; } }
+:root[data-theme="dark"] { --bg: #0e1014; --side: #161b22; --text: #e6edf3; --muted: #9198a1; --border: #30363d; --sel: #1f2a3a; --sel-bar: #58a6ff; --hover: rgba(255,255,255,.05); --err: #ff7b72; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+#wrap { display: flex; height: 100vh; }
+#side { width: 260px; flex: none; background: var(--side); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: auto; }
+#side h1 { font-size: 16px; margin: 0; padding: 16px 16px 10px; }
+#side h2 { display: flex; align-items: center; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 16px 6px; font-weight: 600; }
+#side h2 .add { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; padding: 0 7px; background: none; color: var(--muted); cursor: pointer; }
+#side h2 .add:hover { color: var(--text); border-color: var(--muted); }
+#side ul { list-style: none; margin: 0; padding: 0 8px; }
+#side li > button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; padding: 7px 10px; cursor: pointer; border-left: 3px solid transparent; }
+#side li > button:hover { background: var(--hover); }
+#side li > button[aria-current="true"] { background: var(--sel); border-left-color: var(--sel-bar); font-weight: 600; }
+#side small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+form.new { margin: 4px 16px 8px; display: grid; gap: 6px; }
+form.new[hidden] { display: none; }
+form.new input, form.new select { font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--side); color: var(--text); }
+form.new .row { display: flex; gap: 6px; }
+form.new button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--side); color: var(--text); cursor: pointer; }
+form.new button[type="submit"] { border-color: var(--sel-bar); color: var(--sel-bar); font-weight: 600; }
+form.new .err { color: var(--err); font-size: 12px; min-height: 0; }
+#side .foot { margin-top: auto; padding: 12px 16px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
+#main { flex: 1; position: relative; min-width: 0; }
+#frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+#empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 15px; text-align: center; padding: 20px; }
+/* display: grid would override the hidden attribute and lay an invisible layer over the canvas frame. */
+#empty[hidden], #frame[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <nav id="side" aria-label="Проєкти">
+    <h1 id="apptitle"></h1>
+    <h2>Проєкти <button class="add" type="button" id="addproject" title="Створити проєкт">+ Проєкт</button></h2>
+    <form class="new" id="projectform" hidden>
+      <input name="title" placeholder="Назва проєкту" autocomplete="off" required>
+      <select name="set" title="Блоки, з якими проєкт починає"></select>
+      <div class="row"><button type="submit">Створити</button><button type="button" data-cancel>Скасувати</button></div>
+      <div class="err"></div>
+    </form>
+    <ul id="projects"></ul>
+    <h2 id="ch">Канваси <button class="add" type="button" id="addcanvas" title="Додати порожній канвас">+ Канвас</button></h2>
+    <form class="new" id="canvasform" hidden>
+      <input name="title" placeholder="Назва канваса" autocomplete="off" required>
+      <div class="row"><button type="submit">Додати</button><button type="button" data-cancel>Скасувати</button></div>
+      <div class="err"></div>
+    </form>
+    <ul id="canvases"></ul>
+    <div class="foot" id="foot"></div>
+  </nav>
+  <main id="main"><iframe id="frame" title="Канвас" hidden></iframe><div id="empty" hidden></div></main>
+</div>
+<script>
+// core/state/commands.ts, compiled (validateCommand, applyCommand, commit, canvasKey, …); embedded by the build.
+/*__STATE__*/
+</script>
+<script>
+const APP = /*__APP__*/null;
+const theme = new URLSearchParams(location.hash.slice(1)).get("theme");
+if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
+const load = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// ---------- the store: projects, canvases, placements, pins ----------
+// One owner of projects, canvases, placements and pins: this store (the server in 1.4). Every change is a command
+// of core/state/commands.ts (embedded above): validated at the boundary, applied by the pure applyCommand, and
+// written together with its answer in one write (commit). A failed write changes nothing and is reported.
+// Selection (active project, last canvas) and each canvas's view stay local to the reader.
+const KEY_STORE = APP.storageKey + ":store:v3", KEY_STORE_V2 = APP.storageKey + ":store:v2", KEY_STORE_V1 = APP.storageKey + ":store:v1";
+const KEY_PROJECT = APP.storageKey + ":project:v1", KEY_LAST = APP.storageKey + ":last-canvas:v1";
+const CATALOG = { sets: Object.fromEntries(APP.sets.map(s => [s.id, s.blocks.map(b => b.id)])) };
+// Earlier formats: v2 kept { projects, cs: { canvases: { key: { rev, placements } } }, remembered }; v1 kept placements
+// inline in the projects. Both become the current state once; their command answers are not carried over.
+function migrate() {
+  const v2 = load(KEY_STORE_V2);
+  if (v2 && v2.cs) {
+    const st = { projects: v2.projects.map(p => ({ id: p.id, title: p.title, set: p.set, canvases: p.canvases.map(c => c.id) })), canvases: {}, done: {}, doneOrder: [] };
+    for (const p of v2.projects) for (const c of p.canvases) {
+      const k = canvasKey(p.id, c.id), old = own(v2.cs.canvases, k);
+      st.canvases[k] = { rev: old ? old.rev : 0, title: c.title, placements: old ? old.placements : {}, pins: [], remembered: own(v2.remembered || {}, k) || {}, imported: false };
+    }
+    return st;
+  }
+  const v1 = load(KEY_STORE_V1);
+  return seed(v1 && v1.projects ? v1.projects : APP.projects);
+}
+const newId = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12).padEnd(10, "0")}`;
+const store = {
+  state: load(KEY_STORE) || migrate(),
+  // One write for the whole state, the answers by id included. Tests can make writes fail (window.__failWrites).
+  write(next) {
+    if (window.__failWrites) throw new Error("the browser refused to store the data (simulated)");
+    if (!save(KEY_STORE, next)) throw new Error("the browser refused to store the data");
+  },
+  project(id) { return this.state.projects.find(p => p.id === id); },
+  canvases(p) { return p.canvases.map(cid => ({ id: cid, title: own(this.state.canvases, canvasKey(p.id, cid))?.title ?? cid })); },
+  snapshot(key) { return snapshot(this.state, key); },
+  /** Validate, apply and write one command; returns { result }. fromCanvas: the canvas of the frame that sent it. */
+  command(raw, fromCanvas) {
+    const v = validateCommand(raw);
+    if (!v.ok) return { result: { ok: false, kind: (raw && typeof raw.kind === "string" && raw.kind) || "unknown", id: String((raw && raw.id) || ""), reason: "bad-command", message: v.message } };
+    if (fromCanvas !== undefined && (!("canvas" in v.cmd) || canvasKey(v.cmd.project, v.cmd.canvas) !== fromCanvas))
+      return { result: { ok: false, kind: v.cmd.kind, id: v.cmd.id, reason: "bad-command", message: "a frame may only change its own canvas" } };
+    const r = commit(this.state, v.cmd, CATALOG, next => this.write(next));
+    this.state = r.state;
+    return r;
+  },
+  // From the sidebar forms: the same commands, an error message for the form when refused.
+  createProject(title, set) {
+    const r = this.command({ kind: "project.create", id: newId(), title: String(title || ""), set: String(set || "") }).result;
+    if (!r.ok) throw new Error(r.reason === "bad-command" && !String(title || "").trim() ? "Проєкту потрібна назва." : r.message);
+    return r.project;
+  },
+  createCanvas(project, title) {
+    const r = this.command({ kind: "canvas.create", id: newId(), project, title: String(title || "") }).result;
+    if (!r.ok) throw new Error(r.reason === "bad-command" && !String(title || "").trim() ? "Канвасу потрібна назва." : r.message);
+    return r.canvas;
+  },
+  // The earlier canvas-page message { op: "place" | "unplace", id, canvas, block }, kept until the page sends
+  // commands (frontend branch): the same command, with "place" bringing a block back where it stood before.
+  placeOp(op) {
+    const [project, canvas] = String(op.canvas || "").split("~");
+    return this.command({ kind: op.op, id: op.id, project, canvas, block: op.block }, op.canvas).result;
+  },
+};
+const setOf = p => APP.sets.find(s => s.id === p.set);
+const key = (p, c) => canvasKey(p.id, c.id);
+
+// ---------- selection and the frame ----------
+const frame = document.getElementById("frame"), empty = document.getElementById("empty");
+const state = { project: null, canvas: null };       // also read by the browser checks
+function canvasUrl(p, c) {
+  const h = new URLSearchParams({ ws: APP.storageKey, canvas: key(p, c) });
+  if (theme) h.set("theme", theme);
+  return `${setOf(p).page}?canvas=${encodeURIComponent(key(p, c))}#${h}`;
+}
+function render() {
+  document.getElementById("projects").innerHTML = store.state.projects.map(p =>
+    `<li><button type="button" data-project="${esc(p.id)}" aria-current="${p.id === state.project}">${esc(p.title)}<small>${esc(setOf(p).title)} · канвасів: ${p.canvases.length}</small></button></li>`).join("");
+  const p = store.project(state.project);
+  document.getElementById("ch").firstChild.textContent = "Канваси ";
+  document.getElementById("canvases").innerHTML = store.canvases(p).map(c =>
+    `<li><button type="button" data-canvas="${esc(c.id)}" aria-current="${c.id === state.canvas}">${esc(c.title)}<small>блоків: ${Object.keys(own(store.state.canvases, canvasKey(p.id, c.id))?.placements || {}).length}</small></button></li>`).join("");
+  document.getElementById("foot").textContent = `Проєктів: ${store.state.projects.length}`;
+}
+function openCanvas(id) {
+  const p = store.project(state.project), list = store.canvases(p), c = list.find(c => c.id === id) || list[0];
+  state.canvas = c ? c.id : null;
+  if (c) { const last = load(KEY_LAST) || {}; last[p.id] = c.id; save(KEY_LAST, last); }
+  frame.hidden = !c; empty.hidden = !!c;
+  empty.textContent = c ? "" : `У проєкті «${p.title}» ще немає канвасів. Додайте канвас ліворуч.`;
+  if (c) { const url = canvasUrl(p, c); if (frame.getAttribute("src") !== url) frame.setAttribute("src", url); }
+  else frame.removeAttribute("src");
+  document.title = `${c ? c.title + " · " : ""}${p.title}`;
+  render();
+}
+function openProject(id) {
+  if (!store.project(id)) id = store.state.projects[0].id;
+  state.project = id; save(KEY_PROJECT, id);
+  openCanvas((load(KEY_LAST) || {})[id]);
+}
+
+// ---------- the canvas page and the store talk over a port of their own ----------
+// Each load of a canvas page gets a MessagePort bound to that load and its canvas: the page says hello (a window
+// message from the live frame), the store answers with a fresh port. Commands come only through ports, and only
+// for the port's own canvas; nothing is taken from a window message without a source. A command posted just before
+// a switch still arrives on its port (the old page is gone, its port's messages are not). Old ports are closed
+// after a grace period; answers go only through the current port of the canvas the frame shows.
+const frameCanvas = () => state.canvas && `${state.project}~${state.canvas}`;
+const live = new Set();                 // open ports: { port, key, load, retired }
+let current = null, loads = 0;
+const GRACE = () => window.__portGrace ?? 5000;
+function closePort(entry) { if (!live.has(entry)) return; live.delete(entry); entry.port.onmessage = null; entry.port.close(); }
+function openPort(key) {
+  for (const old of live) if (!old.retired) { old.retired = true; setTimeout(() => closePort(old), GRACE()); }
+  const ch = new MessageChannel();
+  const entry = { port: ch.port1, key, load: ++loads, retired: false };
+  ch.port1.onmessage = ev => { if (window.__delayIncoming) setTimeout(() => onPortMessage(entry, ev.data || {}), window.__delayIncoming); else onPortMessage(entry, ev.data || {}); };
+  live.add(entry); current = entry;
+  frame.contentWindow.postMessage({ type: "canvas-port", canvas: key, load: entry.load }, "*", [ch.port2]);
+  answer(entry, { type: "canvas-state", canvas: key, snapshot: store.snapshot(key) });
+}
+// An answer goes only to the page that shows that canvas now, through its current port. Tests may delay or drop answers.
+function answer(entry, msg) {
+  const send = () => { if (entry === current && entry.key === frameCanvas() && live.has(entry)) entry.port.postMessage(msg); };
+  if (window.__dropAnswers > 0) { window.__dropAnswers--; return; }
+  if (window.__delayAnswers) setTimeout(send, window.__delayAnswers); else send();
+}
+addEventListener("message", e => {
+  if (e.source !== frame.contentWindow) return;                         // only the live frame, never a null source
+  const m = e.data || {};
+  if (m.type === "canvas-hello" && typeof m.canvas === "string" && m.canvas === frameCanvas() && own(store.state.canvases, m.canvas)) openPort(m.canvas);
+});
+function onPortMessage(entry, m) {
+  if (!live.has(entry)) return;                                          // a closed port
+  if (window.__processed) window.__processed.push({ type: m.type, canvas: m.canvas, id: m.cmd ? m.cmd.id : m.id, port: entry.load, portCanvas: entry.key, frameShows: frameCanvas() });
+  if (m.type === "canvas-cmd" && window.__cmds) window.__cmds.push(m.cmd);   // tests: every command that reached the store
+  if (m.canvas !== entry.key) return;                                    // a port speaks only for its own canvas
+  if (m.type === "canvas-op") {
+    const r = store.placeOp({ id: m.id, op: m.op, canvas: entry.key, block: m.block });
+    if (!r.ok) answer(entry, { type: "canvas-result", canvas: entry.key, result: r });
+    answer(entry, { type: "canvas-state", canvas: entry.key, snapshot: store.snapshot(entry.key) }); render();
+    tellCurrent(entry);
+  }
+  if (m.type === "canvas-cmd") {
+    const r = store.command(m.cmd, entry.key);                            // refused unless the command is for this canvas
+    answer(entry, { type: "canvas-result", canvas: entry.key, result: r.result, snapshot: store.snapshot(entry.key) });
+    render();                                     // the sidebar shows how many blocks each canvas has
+    tellCurrent(entry);
+  }
+}
+// A change that came through an older port of a canvas (a command still on its way when the reader switched away
+// and back) must reach the page that shows that canvas now: its current port gets the confirmed snapshot. The
+// result itself belongs to the page that sent the command, which is gone, so it is not passed on.
+function tellCurrent(entry) {
+  if (current && current !== entry && current.key === entry.key) answer(current, { type: "canvas-state", canvas: entry.key, snapshot: store.snapshot(entry.key) });
+}
+window.__ports = () => [...live].map(e => ({ key: e.key, load: e.load, retired: e.retired, current: e === current }));
+window.__currentPort = () => current && current.port;                    // tests: talk to the page as the store does
+
+// ---------- creating ----------
+function form(id, onSubmit) {
+  const f = document.getElementById(id);
+  f.addEventListener("submit", e => {
+    e.preventDefault();
+    try { onSubmit(new FormData(f)); f.reset(); f.hidden = true; f.querySelector(".err").textContent = ""; }
+    catch (err) { f.querySelector(".err").textContent = err.message; }
+  });
+  f.querySelector("[data-cancel]").addEventListener("click", () => { f.hidden = true; f.reset(); });
+  return f;
+}
+const pf = form("projectform", d => { const id = store.createProject(d.get("title"), d.get("set")); openProject(id); });
+pf.querySelector("select").innerHTML = APP.sets.map(s => `<option value="${esc(s.id)}">блоки з «${esc(s.title)}»</option>`).join("");
+const cf = form("canvasform", d => { const id = store.createCanvas(state.project, d.get("title")); openCanvas(id); });
+document.getElementById("addproject").addEventListener("click", () => { pf.hidden = false; pf.querySelector("input").focus(); });
+document.getElementById("addcanvas").addEventListener("click", () => { cf.hidden = false; cf.querySelector("input").focus(); });
+document.getElementById("side").addEventListener("click", e => {
+  const b = e.target.closest("li > button"); if (!b) return;
+  if (b.dataset.project) openProject(b.dataset.project);
+  else if (b.dataset.canvas) openCanvas(b.dataset.canvas);
+});
+document.getElementById("apptitle").textContent = APP.title;
+openProject(load(KEY_PROJECT));
+</script>
+</body>
+</html>

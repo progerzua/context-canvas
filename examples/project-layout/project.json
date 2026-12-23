@@ -1,0 +1,9 @@
+{
+  "format": "canvas-project/1",
+  "id": "layout",
+  "title": "Розкладка",
+  "imports": [ { "review": "../demo-arrange", "as": "arr" } ],
+  "canvases": [
+    { "id": "main", "title": "Коментарі біля коду", "placements": [ "arr/C1", "arr/Q1", "arr/Q2", "arr/Q3", "arr/R1" ] }
+  ]
+}

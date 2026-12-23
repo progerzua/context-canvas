@@ -1,0 +1,17 @@
+{
+  "format": "canvas-workspace/1",
+  "id": "demo-ws",
+  "title": "Робочий простір · демо",
+  "projects": [
+    { "id": "shop", "title": "Shop · гроші й перевірки", "subtitle": "demo-a, demo-b",
+      "canvases": [
+        { "id": "money", "title": "Гроші в Decimal", "review": "../demo-a" },
+        { "id": "money-detail", "title": "Гроші · деталь (те саме рев’ю)", "review": "../demo-a" },
+        { "id": "validation", "title": "Перевірки введення", "review": "../demo-b" }
+      ] },
+    { "id": "layout", "title": "Розкладка", "subtitle": "demo-arrange",
+      "canvases": [
+        { "id": "arrange", "title": "Arrange: коментарі біля коду", "review": "../demo-arrange" }
+      ] }
+  ]
+}

@@ -1,0 +1,44 @@
+/* Sequential View article (core/frontend/article.ts). Every selector is under .sq-article: it styles nothing else.
+   Colours come from the shared variables of styles.css (owned by the host), with fallbacks so the article reads
+   on its own. The material inside .sq-material is the material component's own. */
+.sq-article {
+  display: flex; flex-direction: column; height: 100%; min-width: 0; box-sizing: border-box;
+  color: var(--text, #1f2328); background: var(--panel, #fff);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.sq-article *, .sq-article *::before, .sq-article *::after { box-sizing: border-box; }
+.sq-article .sq-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  padding: 8px 12px; border-bottom: 1px solid var(--border, #d0d7de); flex: none;
+}
+.sq-article .sq-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.sq-article .sq-source-label { color: var(--muted, #59636e); font-size: 12px; }
+.sq-article .sq-source-select {
+  min-width: 0; max-width: 100%; font: inherit; color: inherit; background: var(--panel, #fff);
+  border: 1px solid var(--border, #d0d7de); border-radius: 6px; padding: 2px 6px;
+}
+.sq-article .sq-title { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.sq-article .sq-notice { margin: 0; flex-basis: 100%; color: var(--tour, #bf8700); font-size: 12px; }
+.sq-article .sq-notice:empty { display: none; }
+.sq-article .sq-body { flex: 1 1 auto; min-height: 0; overflow: auto; overflow-anchor: none; padding: 8px 12px 40vh; }
+.sq-article .sq-body:focus-visible, .sq-article .sq-open:focus-visible, .sq-article .sq-source-select:focus-visible {
+  outline: 2px solid var(--mode-copy, #0969da); outline-offset: 2px;
+}
+.sq-article .sq-status { color: var(--muted, #59636e); margin: 12px 0; }
+.sq-article .sq-items { list-style: none; margin: 0; padding: 0; }
+.sq-article .sq-item { padding: 12px 0 16px; border-bottom: 1px solid var(--border, #d0d7de); }
+.sq-article .sq-item-title { margin: 0 0 4px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.sq-article .sq-n { color: var(--muted, #59636e); font-weight: 400; }
+.sq-article .sq-caption { margin: 0 0 8px; overflow-wrap: anywhere; }
+.sq-article .sq-note { margin: 0 0 8px; color: var(--muted, #59636e); font-size: 13px; overflow-wrap: anywhere; }
+.sq-article .sq-targets { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sq-article .sq-group { border-left: 3px solid var(--tour, #bf8700); padding-left: 8px; }
+.sq-article .sq-target { min-width: 0; }
+.sq-article .sq-target-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 4px; }
+.sq-article .sq-target-name { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted, #59636e); overflow-wrap: anywhere; min-width: 0; }
+.sq-article .sq-open {
+  font: inherit; font-size: 12px; color: var(--mode-copy, #0969da); background: none; cursor: pointer;
+  border: 1px solid var(--border, #d0d7de); border-radius: 6px; padding: 1px 8px;
+}
+.sq-article .sq-material { min-width: 0; overflow-x: auto; }
+.sq-article .sq-why { margin: 0; padding: 6px 8px; border: 1px dashed var(--border, #d0d7de); border-radius: 6px; color: var(--muted, #59636e); font-size: 13px; overflow-wrap: anywhere; }

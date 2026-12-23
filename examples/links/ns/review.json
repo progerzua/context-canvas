@@ -1,0 +1,23 @@
+{
+  "format": "canvas-review/1",
+  "id": "links-ns",
+  "title": "ns · імпортоване рев’ю з власними C1 і Q1",
+  "sources": {
+    "main": { "repo": "../../fixture/repo", "base": "v1", "head": "v2" }
+  },
+  "authors": {
+    "reviewer": { "name": "Рев’юер", "color": "#8250df" }
+  },
+  "blocks": [
+    { "id": "Q1", "kind": "comment", "author": "reviewer", "label": "Округлення", "html": "<p>Тут [[C1:8-9|money()]].</p>" },
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[1, 13]] }
+  ],
+  "tours": [
+    {
+      "id": "walk", "title": "Старий маршрут",
+      "steps": [
+        { "title": "Разом", "focus": ["C1:8-9", "Q1"], "caption": "Група: код і питання під одним підписом." }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<p>The server [[C6:94-97|records the PID]] and monitors the process. When it exits, the server checks the exit code, result, and Git changes. After a restart, it tries to resume monitoring any surviving processes.</p><img src="../img/3.svg" width="588" style="max-width:100%;height:auto" alt="What happens after launch?"><p>When a provider error is recognized, [[C7:224-234|the fallback preserves the previous attempt]]. [[C8:677-684|A test using mock CLI tools]] verifies the switch from Claude to agy and the recorded history.</p>
+<details><summary>Source and MIT license</summary><p>Code excerpts from <a href="https://github.com/Valenookua/agent-hub/pull/1" target="_blank" rel="noopener noreferrer">Agent Hub PR #1</a>, reviewed at 2893dfa.</p><div style="white-space:pre-wrap">MIT License
+
+Copyright (c) 2026 Valentyn Vaityshyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</div></details>

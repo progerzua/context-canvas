@@ -1,0 +1,10 @@
+{
+  "id": "t",
+  "title": "t · від питання до межі",
+  "steps": [
+    { "occurrence": "q1", "block": "Q1", "caption": "Питання рев’юера.", "title": "Питання" },
+    { "occurrence": "c-wide", "block": "C1", "range": [17, 23], "caption": "Податок і знижка разом.", "title": "Оновлення суми" },
+    { "occurrence": "c-narrow", "block": "C1", "range": [20, 22], "caption": "Сама межа 0–100.", "title": "Межа знижки" },
+    { "occurrence": "e1", "block": "E1", "caption": "Чому такий порядок.", "title": "Порядок" }
+  ]
+}

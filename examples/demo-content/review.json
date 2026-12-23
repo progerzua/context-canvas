@@ -1,0 +1,19 @@
+{
+  "format": "canvas-review/1",
+  "id": "shop-content",
+  "title": "Shop · документ, код і текст",
+  "sources": {
+    "main": { "repo": "../fixture/repo", "base": "v1", "head": "v2" },
+    "logs": { "dir": "files" }
+  },
+  "authors": { "reviewer2": { "name": "Рев’юер", "color": "#0969da" } },
+  "blocks": [
+    { "id": "E1", "kind": "explain", "title": "Документ", "file": "explain.html" },
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[20, 23, "discount()"]] },
+    { "id": "C2", "kind": "code", "path": "shop/cart.py", "lines": "all", "note": "повний файл" },
+    { "id": "T1", "kind": "text", "title": "Журнал тесту", "source": "logs", "path": "test_discount.log" },
+    { "id": "T2", "kind": "text", "title": "Буквальний текст", "content": "<div class=\"x\">не розмітка</div>\n<b>теж текст</b> & ampersand\n    відступ зберігається" },
+    { "id": "Q1", "kind": "comment", "author": "reviewer2", "label": "Decimal і 0", "html": "<p>Тест порівнює Decimal з int.</p>", "refs": [["T1:10-11", "assert"], ["C1:23", "повертає money()"]] }
+  ],
+  "tours": [ { "id": "read", "title": "Читання", "steps": [ { "focus": ["T1:6-11", "Q1"], "caption": "Падіння тесту і коментар." } ] } ]
+}

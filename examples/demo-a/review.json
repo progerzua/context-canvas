@@ -1,0 +1,29 @@
+{
+  "format": "canvas-review/1",
+  "id": "shop-money",
+  "title": "Shop · гроші в Decimal",
+  "sources": { "main": { "repo": "../fixture/repo", "base": "v1", "head": "v2" } },
+  "authors": {
+    "reviewer": { "name": "Рев'юер", "color": { "light": "#8250df", "dark": "#b392f0" } },
+    "ours": { "name": "Ми", "color": "#b35900" }
+  },
+  "groups": { "decisions": { "title": "Рішення", "place": "row" } },
+  "blocks": [
+    { "id": "E1", "kind": "explain", "title": "Що змінилось", "file": "explain/money.html" },
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[1, 13, "Decimal, money(), line_total"], [16, 23, "податок і знижка"]] },
+    { "id": "C2", "kind": "code", "path": "shop/cart.py", "lines": [[9, 19]], "note": "кошик" },
+    { "id": "Q1", "kind": "comment", "author": "reviewer", "label": "Округлення двічі?",
+      "html": "<p>money() округлює і в line_total, і в with_tax. Чи не набігає похибка на великих кошиках?</p>",
+      "refs": [["C1:12-13", "округлення в line_total"], ["C2:17-19", "і ще раз у total"]] },
+    { "id": "D1", "kind": "comment", "author": "ours", "group": "decisions", "label": "Лишаємо", "badge": "рішення",
+      "html": "<p><b>Факт:</b> округлення до центів на кожному рядку — так рахує касовий чек. <b>Думка:</b> лишити як є.</p>",
+      "refs": ["Q1"] }
+  ],
+  "tours": [
+    { "id": "base", "title": "Що змінилось", "steps": [
+      { "title": "Ідея", "focus": ["E1"], "caption": "Гроші тепер Decimal з округленням до центів." },
+      { "title": "money()", "focus": ["C1:8-9"], "caption": "Одна функція округлення для всіх сум." },
+      { "title": "Питання", "focus": ["Q1", "C1:12-13", "C2:17-19"], "caption": "Рев'юер питає, чи не набігає похибка від двох округлень." }
+    ]}
+  ]
+}

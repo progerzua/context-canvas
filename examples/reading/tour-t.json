@@ -1,0 +1,9 @@
+{
+  "id": "t",
+  "title": "T · від округлення до межі знижки",
+  "steps": [
+    { "occurrence": "intro", "block": "C1", "range": [8, 23], "caption": "Уся арифметика грошей в одному файлі.", "title": "Вступ" },
+    { "occurrence": "why", "block": "E1", "caption": "Навіщо Decimal." },
+    { "occurrence": "risk", "block": "C1", "range": [20, 23], "caption": "Тут межа 0–100: 100% дає нуль, а не помилку.", "title": "Ризик" }
+  ]
+}

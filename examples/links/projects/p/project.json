@@ -1,0 +1,37 @@
+{
+  "format": "canvas-project/1",
+  "id": "p",
+  "title": "p · зв’язки й зворотні зв’язки",
+  "sources": {
+    "main": { "repo": "../../../fixture/repo", "base": "v1", "head": "v2" }
+  },
+  "authors": {
+    "reviewer": { "name": "Рев’юер", "color": "#8250df" }
+  },
+  "imports": [
+    { "review": "../../ns", "as": "ns" }
+  ],
+  "blocks": [
+    {
+      "id": "Q1", "kind": "comment", "author": "reviewer", "label": "Чи може знижка піти в мінус?",
+      "html": "<p>Перевір [[C1:20-22|межа знижки]]. Порівняй із [[C1:13|сумою рядка]].</p>",
+      "refs": [["C1:20-22", "межа знижки"], ["T1:14-15", "тест на суму кошика"]]
+    },
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[8, 23]], "refs": [["E1", "порядок застосування"]] },
+    {
+      "id": "E1", "kind": "explain", "title": "Порядок: знижка, потім податок",
+      "html": "<p>Див. [[C1:21|перевірку межі]] або повернись до [[Q1|питання]]. Результат: [[see:R1]].</p>"
+    },
+    { "id": "T1", "kind": "code", "path": "shop/cart.py", "lines": [[9, 19]], "refs": [["C1:20-22", "оновлення суми"]] },
+    { "id": "R1", "kind": "text", "title": "Результат тесту", "content": "test_discount_100 FAILED\n1 failed, 2 passed", "refs": [["T1:14-15", "тест"]] },
+    {
+      "id": "N1", "kind": "comment", "author": "reviewer", "label": "Стара розмітка",
+      "html": "<p>Посилання як у прототипі: <span class=\"ref\" data-ref=\"C1:8-9\">C1 · 8–9</span>.</p>"
+    },
+    { "id": "L1", "kind": "comment", "author": "reviewer", "label": "Без зв’язків", "html": "<p>Ні вхідних, ні вихідних.</p>" }
+  ],
+  "canvases": [
+    { "id": "a", "title": "a · межа знижки", "placements": ["Q1", "C1", "E1", "T1", "N1", "L1", "ns/Q1", "ns/C1"] },
+    { "id": "b", "title": "b · результат", "placements": ["R1", "T1"] }
+  ]
+}

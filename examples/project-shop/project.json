@@ -1,0 +1,91 @@
+{
+  "format": "canvas-project/1",
+  "id": "shop",
+  "title": "Shop · гроші й перевірки",
+  "sources": {
+    "main": {
+      "repo": "../fixture/repo",
+      "head": "v2"
+    }
+  },
+  "authors": {
+    "reviewer2": {
+      "name": "Рев’юер",
+      "color": "#0969da"
+    }
+  },
+  "imports": [
+    {
+      "review": "../demo-a",
+      "as": "money"
+    },
+    {
+      "review": "../demo-b",
+      "as": "validation"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "F1",
+      "kind": "code",
+      "path": "shop/cart.py",
+      "lines": "all",
+      "note": "повний файл, без PR і diff"
+    },
+    {
+      "id": "N1",
+      "kind": "comment",
+      "author": "reviewer2",
+      "label": "Де межа знижки?",
+      "html": "<p>Округлення ([[money/C1:8-9]]) і перевірка межі ([[validation/C2:21-22]]) — у різних рев’ю, але це той самий pricing.py.</p>",
+      "refs": [
+        [
+          "F1:17-19",
+          "де знижку застосовують"
+        ],
+        [
+          "L1:2",
+          "падіння"
+        ]
+      ]
+    },
+    {
+      "id": "L1",
+      "kind": "text",
+      "title": "Журнал тесту",
+      "content": "tests/test_pricing.py::test_discount_100 FAILED\nE   AssertionError: assert Decimal('0.00') == 0\n1 failed, 2 passed in 0.03s"
+    }
+  ],
+  "canvases": [
+    {
+      "id": "overview",
+      "title": "Огляд змін",
+      "placements": [
+        "money/E1",
+        {
+          "block": "money/C1",
+          "x": 0,
+          "y": 400
+        },
+        "money/Q1",
+        "N1"
+      ]
+    },
+    {
+      "id": "investigate",
+      "title": "Чому межа 100%",
+      "placements": [
+        {
+          "block": "money/C1",
+          "x": 900,
+          "y": 0
+        },
+        "validation/C2",
+        "validation/Q1",
+        "F1",
+        "N1",
+        "L1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects · local</title>
+<style>/*__STYLES__*/</style>
+<style>
+/* The local GUI over the server: one Canvas pane (the existing mountCanvas) and a bar with the save state. */
+.gui-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; }
+.gui-bar {
+  height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; z-index: 30;
+}
+.gui-bar .meta { color: var(--muted); font-size: 12px; }
+.gui-bar .sp { margin-left: auto; }
+.gui-bar select, .gui-bar button {
+  font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text);
+}
+#gui-status { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); }
+#gui-status[data-state="saved"] { color: var(--muted); }
+#gui-status[data-state="pending"] { color: #9a6700; border-color: #d4a72c; }
+#gui-status[data-state="error"], #gui-status[data-state="offline"] { color: #cf222e; border-color: #cf222e; }
+.gui-pane { flex: 1; position: relative; min-height: 0; background: var(--bg); }
+#gui-message { padding: 24px; color: var(--muted); }
+#gui-message[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="gui-shell">
+  <header class="gui-bar">
+    <label class="meta">Проєкт: <select id="gui-project"></select></label>
+    <label class="meta">Канвас: <select id="gui-canvas"></select></label>
+    <span class="meta" id="gui-rev"></span>
+    <span class="sp"></span>
+    <span id="gui-status" data-state="offline" title="">немає з'єднання</span>
+  </header>
+  <div id="gui-message" hidden></div>
+  <section class="gui-pane" id="gui-pane" aria-label="Canvas"></section>
+</div>
+<script>
+/*__FRONTEND__*/
+</script>
+<script type="module">
+const F = window.__canvasFrontend;
+const $ = id => document.getElementById(id);
+const say = text => { $("gui-message").hidden = !text; $("gui-message").textContent = text || ""; };
+
+// The token comes in the fragment (never sent to a server); trade it for the cookie and drop it from the history.
+const hashToken = new URLSearchParams(location.hash.slice(1)).get("token");
+if (hashToken) {
+  history.replaceState(null, "", location.pathname + location.search);
+  await fetch("/api/login", { method: "POST", headers: { authorization: `Bearer ${hashToken}`, "content-type": "application/json" }, body: "{}" });
+}
+
+const api = async path => {
+  const r = await fetch(path, { credentials: "same-origin" });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw Object.assign(new Error(body?.error || `HTTP ${r.status}`), { status: r.status, details: body?.details });
+  return body;
+};
+
+const transport = {
+  async post(path, body) {
+    const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  },
+  events(query, on) {
+    const es = new EventSource(`/api/events?${query}`);
+    es.onopen = () => on.open();
+    for (const name of ["snapshot", "projects", "hold", "catalog"]) es.addEventListener(name, e => on.message(name, JSON.parse(e.data)));
+    es.onerror = () => { es.close(); on.error(); };
+    return () => es.close();
+  },
+};
+
+const { createServerClient } = await import("/app/client.js");
+const session = `page-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+const client = createServerClient({
+  transport,
+  session,
+  timers: { after: (ms, fn) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); } },
+  disposedError: id => new F.PortDisposedError(id),
+});
+
+let projects = [];
+
+const showStatus = s => {
+  const el = $("gui-status");
+  const state = !s.connected ? "offline" : s.pending ? "pending" : s.lastError ? "error" : "saved";
+  el.dataset.state = state;
+  el.textContent = state === "offline" ? "немає з'єднання" + (s.pending ? ` · не збережено (${s.pending})` : "")
+    : state === "pending" ? `не збережено (${s.pending})`
+    : state === "error" ? `помилка запису` : "збережено";
+  el.title = s.lastError || "";
+};
+client.onStatus(showStatus);
+showStatus(client.status());
+
+const fill = (sel, items, value) => {
+  sel.innerHTML = items.map(i => `<option value="${F.escHtml(i.id)}">${F.escHtml(i.title)}</option>`).join("");
+  if (value) sel.value = value;
+};
+
+const loadView = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+const saveView = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// The pane, its port and the page-data requests behind them (one generation counter for open, remount, reset).
+const { createHost } = await import("/app/host.js");
+const host = createHost({
+  fetchPage: project => api(`/api/page?project=${encodeURIComponent(project)}`),
+  forCanvas: (project, canvas) => client.forCanvas(project, canvas),
+  mount: (data, port, key) => F.mountCanvas($("gui-pane"), {
+    data,
+    paneId: "main",
+    port,
+    viewStorage: { load: () => loadView(key), save: v => saveView(key, v) },
+  }),
+  saveView,
+  say,
+  onRev: rev => { $("gui-rev").textContent = `rev ${rev}`; },
+});
+
+const loadProjects = async () => {
+  const r = await api("/api/projects");
+  projects = r.projects;
+  const cur = host.current();
+  fill($("gui-project"), projects, cur.project);
+  const p = projects.find(x => x.id === cur.project);
+  if (p) fill($("gui-canvas"), p.canvases, cur.canvas);
+};
+
+const open = (projectId, canvasId) => {
+  const p = projects.find(x => x.id === projectId) || projects[0];
+  if (!p) { say("Немає жодного проєкту в теці сервера."); return Promise.resolve(); }
+  const c = p.canvases.find(x => x.id === canvasId) || p.canvases[0];
+  fill($("gui-project"), projects, p.id);
+  fill($("gui-canvas"), p.canvases, c ? c.id : null);
+  history.replaceState(null, "", `/?project=${encodeURIComponent(p.id)}${c ? `&canvas=${encodeURIComponent(c.id)}` : ""}`);
+  return host.open(p.id, c ? c.id : null);
+};
+
+$("gui-project").addEventListener("change", () => open($("gui-project").value, null));
+$("gui-canvas").addEventListener("change", () => open(host.current().project, $("gui-canvas").value));
+client.onProjects(() => { loadProjects().catch(() => {}); });
+client.onCatalog(project => { host.remount(project); });
+// The server's state went back (a file restored while it was down): a fresh pane takes it, the view is kept.
+client.onReset((project, canvas) => { host.reset(project, canvas); });
+
+try {
+  await loadProjects();
+  const q = new URLSearchParams(location.search);
+  await open(q.get("project"), q.get("canvas"));
+} catch (e) {
+  say(e.status === 401 ? "Немає доступу: відкрий сторінку посиланням із токеном (див. README, «Local server»)." : `Помилка: ${e.message}`);
+}
+
+window.__persistGui = { client, session, open, host, getPane: () => host.pane(), getPort: () => host.port(), getCurrent: () => host.current(), reloadProjects: loadProjects, remounts: () => host.remounts() };
+</script>
+</body>
+</html>

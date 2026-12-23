@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>/*__STYLES__*/</style>
+<style id="authors">/*__AUTHORS_CSS__*/</style>
+</head>
+<body class="canvas-root">
+<div id="viewport" data-role="viewport"><div id="world" data-role="world"><svg id="wires" data-role="wires" width="1" height="1"></svg><div id="pins" data-role="pins"></div></div></div>
+<div id="toolbar" data-role="toolbar">
+  <h1 id="title" data-role="title"></h1>
+  <span class="tours" role="group" aria-label="Тури" id="tours" data-role="tours"><span>Тур:</span></span>
+  <span class="seg" role="group" aria-label="Режим">
+    <button type="button" data-mode="pan" aria-pressed="true">Рух <kbd>Esc</kbd></button>
+    <button type="button" data-mode="copy" aria-pressed="false">Копіювання <kbd>C</kbd></button>
+    <button type="button" data-mode="pin" aria-pressed="false">Мітки <kbd>P</kbd></button>
+  </span>
+  <button id="back" data-role="back" type="button" hidden title="Повернутись туди, звідки перейшов по стрілці">↩ Назад <kbd>⌫</kbd></button>
+  <button id="fit" data-role="fit" type="button">Вмістити все <kbd>F</kbd></button>
+  <button id="blocksbtn" data-role="blocksbtn" type="button" hidden title="Блоки проєкту, яких немає на цьому канвасі">+ Блок</button>
+  <button id="split" data-role="split" type="button" title="Дві незалежні панелі тієї самої дошки">⧉ Split <kbd>S</kbd></button>
+  <span id="zoom" data-role="zoom">100%</span>
+  <button id="export" data-role="export" type="button" title="Завантажити layout.json для build.mjs">Експорт розкладки</button>
+  <button id="reset" data-role="reset" type="button">Скинути розкладку</button>
+  <button id="overlaps" data-role="overlaps" type="button" hidden></button>
+  <span class="legend" id="legend" data-role="legend"></span>
+  <span class="hint" id="commit" data-role="commit"></span>
+</div>
+<div id="banner" data-role="banner"></div>
+<div id="starthint" data-role="starthint"></div>
+<div id="arrowmenu" data-role="arrowmenu" role="menu"></div>
+<div id="notice" data-role="notice" role="status" hidden></div>
+<div id="blockpanel" data-role="blockpanel" hidden role="dialog" aria-label="Блоки проєкту">
+  <input id="blockfilter" data-role="blockfilter" type="search" placeholder="Знайти блок…" autocomplete="off">
+  <ul id="blocklist" data-role="blocklist"></ul>
+  <p id="blockempty" data-role="blockempty" hidden></p>
+</div>
+<div id="tour" data-role="tour" aria-live="polite">
+  <div class="th"><b id="tname" data-role="tname"></b><span id="tcount" data-role="tcount"></span><span class="sp"></span><button id="tlist" data-role="tlist" type="button">Кроки ▾</button><button id="texit" data-role="texit" type="button">Вийти <kbd>Esc</kbd></button></div>
+  <h3 id="ttitle" data-role="ttitle"></h3>
+  <p class="cap" id="tcap" data-role="tcap"></p>
+  <p class="ours" id="tours-note" data-role="tours-note" hidden></p>
+  <div class="tnav"><button id="tprev" data-role="tprev" type="button">‹ Назад</button><button id="tnext" data-role="tnext" class="next" type="button">Далі ›</button><span class="hint">← → або пробіл</span></div>
+  <ol id="steps" data-role="steps" hidden></ol>
+</div>
+<div id="pinpanel" data-role="pinpanel">
+  <h2><span>Мітки</span><button id="copypins" data-role="copypins" type="button">Скопіювати мітки</button><button id="clearpins" data-role="clearpins" type="button">Очистити</button></h2>
+  <ul id="pinlist" data-role="pinlist"></ul>
+  <p class="empty" id="pinempty" data-role="pinempty">Клікни на полотні, щоб поставити мітку.</p>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+</script>
+<script>
+// core/frontend/main.ts, bundled by esbuild; embedded by the build.
+/*__FRONTEND__*/
+</script>
+</body>
+</html>

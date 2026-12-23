@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>/*__STYLES__*/</style>
+<style>
+.tile-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; background: var(--bg); color: var(--text); }
+.tile-bar { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; }
+.tile-bar strong { font-weight: 650; }
+.tile-bar .meta { color: var(--muted); font-size: 12px; }
+.tile-bar select { font: inherit; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+@media (max-width: 420px) {
+  .tile-bar strong, #tile-meta { display: none; }
+  .tile-bar label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .tile-bar select { min-width: 0; }
+}
+#tile-root { flex: 1; min-height: 0; }
+</style>
+</head>
+<body>
+<div class="tile-shell">
+  <header class="tile-bar">
+    <strong>Панелі</strong>
+    <label class="meta">Проєкт <select id="tile-project"></select></label>
+    <span class="meta" id="tile-meta"></span>
+  </header>
+  <div id="tile-root"></div>
+</div>
+<script>
+const PROJECTS = /*__PROJECTS__*/[];
+</script>
+<script>
+/*__FRONTEND__*/
+</script>
+<script>
+(() => {
+  const F = window.__canvasFrontend;
+  if (!F || !Array.isArray(PROJECTS) || !PROJECTS.length) throw new Error("Tiling demo requires project pages and the frontend bundle");
+
+  const ws = "tiling-demo";
+  const stores = new Map();
+  const ports = new Map();
+  const instances = new Map();
+  const recent = [];
+  const dispatched = [];
+  let mountCount = 0;
+  let host = null;
+  let projectId = PROJECTS[0].project.id;
+
+  const pageOf = id => PROJECTS.find(p => p.project.id === id);
+  const treeKey = id => `${ws}:tree:${id}`;
+  const noteFocus = id => {
+    const at = recent.indexOf(id);
+    if (at >= 0) recent.splice(at, 1);
+    recent.push(id);
+  };
+  const storeFor = id => {
+    let store = stores.get(id);
+    if (store) return store;
+    const page = pageOf(id);
+    if (!page) return null;
+    store = F.createProjectLocalStore(page.project, page.blocks.map(b => b.id), {
+      onCommand(cmd, outcome) {
+        dispatched.push({ kind: cmd.kind, ok: outcome.result.ok });
+      },
+    });
+    stores.set(id, store);
+    return store;
+  };
+  const portFor = (pid, canvasId) => {
+    const key = `${pid}~${canvasId}`;
+    let port = ports.get(key);
+    if (port) return port;
+    const store = storeFor(pid);
+    if (!store) return null;
+    port = store.forCanvas(pid, canvasId);
+    ports.set(key, port);
+    return port;
+  };
+  const catalogOf = page => page.project.canvases.map(c => ({ projectId: page.project.id, canvasId: c.id }));
+  const freshTree = page => {
+    const created = F.createTiling("pane-a", { projectId: page.project.id, canvasId: page.project.canvases[0].id });
+    if (!created.ok) throw new Error(created.reason);
+    return created.tiling;
+  };
+  const loadTree = page => {
+    try {
+      const raw = localStorage.getItem(treeKey(page.project.id));
+      if (!raw) return freshTree(page);
+      const loaded = F.loadTiling(JSON.parse(raw), catalogOf(page));
+      return loaded.ok ? loaded.tiling : freshTree(page);
+    } catch {
+      return freshTree(page);
+    }
+  };
+  const saveTree = () => {
+    if (!host) return;
+    try { localStorage.setItem(treeKey(projectId), JSON.stringify(F.saveTiling(host.getTiling()))); } catch {}
+  };
+
+  // A link opens in the most recently focused other pane that already shows the block.
+  // The source pane is not asked to move. No pane is created just to follow a link.
+  // If that neighbor is hidden behind maximize, maximize is cleared first: the jump
+  // lands on a visible, framed, focused pane. The source camera stays put.
+  const neighborFor = (sourceId, end) => {
+    const block = end && (end.block || end.id);
+    if (!block || !host) return null;
+    const leaves = F.leavesOf(host.getTiling()).filter(leaf => leaf.paneId !== sourceId);
+    const showing = leaves.filter(leaf => {
+      const store = storeFor(leaf.view.projectId);
+      const snap = store && store.getSnapshot(leaf.view.projectId, leaf.view.canvasId);
+      return Boolean(snap && snap.placements && Object.prototype.hasOwnProperty.call(snap.placements, block));
+    });
+    for (let i = recent.length - 1; i >= 0; i--) {
+      const hit = showing.find(leaf => leaf.paneId === recent[i]);
+      if (hit) return hit.paneId;
+    }
+    return showing.length ? showing[0].paneId : null;
+  };
+
+  const mountHost = tiling => {
+    instances.clear();
+    const page = pageOf(projectId);
+    const root = document.getElementById("tile-root");
+    host = F.mountTilingHost(root, tiling, {
+      choices: page.project.canvases.map(c => ({ canvasId: c.id, title: c.title, projectId: page.project.id })),
+      onUnmount(paneId) {
+        instances.delete(paneId);
+      },
+      onChange(next) {
+        noteFocus(next.focusedPaneId);
+        saveTree();
+        updateMeta();
+      },
+      mount(paneId, element, view) {
+        mountCount += 1;
+        const owner = pageOf(view.projectId) || page;
+        const viewKey = F.paneViewKey(`${ws}:${view.projectId}`, `${view.projectId}~${view.canvasId}`, paneId);
+        const canvas = F.mountCanvas(element, {
+          data: owner,
+          paneId,
+          port: portFor(view.projectId, view.canvasId),
+          compact: true,
+          viewStorage: {
+            load() {
+              try { const raw = localStorage.getItem(viewKey); return raw ? JSON.parse(raw) : null; } catch { return null; }
+            },
+            save(viewState) {
+              try { localStorage.setItem(viewKey, JSON.stringify(viewState)); } catch {}
+            },
+          },
+          onNavigateOtherPane(end) {
+            const target = neighborFor(paneId, end);
+            const other = target ? instances.get(target) : null;
+            if (!other || !host) return;
+            host.focus(target);
+            other.focus(end, { remember: true, flash: true });
+          },
+        });
+        instances.set(paneId, canvas);
+        return canvas;
+      },
+    });
+    noteFocus(host.getTiling().focusedPaneId);
+    saveTree();
+    updateMeta();
+    return host;
+  };
+
+  const updateMeta = () => {
+    const page = pageOf(projectId);
+    const tiling = host ? host.getTiling() : null;
+    const leaves = tiling ? F.leavesOf(tiling) : [];
+    document.getElementById("tile-meta").textContent = `Панелей ${leaves.length}`;
+    document.getElementById("tile-project").value = projectId;
+  };
+
+  const showProject = id => {
+    if (!pageOf(id)) return;
+    saveTree();
+    if (host) {
+      host.dispose();
+      host = null;
+    }
+    projectId = id;
+    mountHost(loadTree(pageOf(id)));
+  };
+
+  const projectSel = document.getElementById("tile-project");
+  projectSel.innerHTML = PROJECTS.map(p => `<option value="${F.escHtml(p.project.id)}">${F.escHtml(p.project.title)}</option>`).join("");
+  projectSel.addEventListener("change", () => showProject(projectSel.value));
+  window.addEventListener("pagehide", saveTree);
+
+  showProject(projectId);
+
+  window.__tilingDemo = {
+    dispatched,
+    get host() { return host; },
+    get projectId() { return projectId; },
+    get mountCount() { return mountCount; },
+    canvas: id => instances.get(id) || null,
+    showProject,
+    subscriberCount: (pid, canvasId) => storeFor(pid || projectId)?.subscriberCount(pid || projectId, canvasId) ?? 0,
+    store: pid => storeFor(pid || projectId),
+  };
+  window.__settled = true;
+})();
+</script>
+</body>
+</html>

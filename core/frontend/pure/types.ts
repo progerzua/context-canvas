@@ -1,0 +1,182 @@
+// Shared pure frontend domain types. Reuses CanvasState, Command, Placement, Pos, Result from core/state.
+import type { CanvasState, Command, Placement, Pos, Result } from "../../state/dist/commands.js";
+import type { LinkInput } from "../../state/dist/links.js";
+import type { Provenance } from "../../state/dist/reading.js";
+import type { MaterialUnavailableReason } from "./material.js";
+import type { Rect, Size, View } from "./geometry.js";
+
+export type { CanvasState, Command, Placement, Pos, Rect, Result, Size, View };
+
+export interface CodeLine {
+  n: number;
+  text: string;
+  added?: boolean;
+}
+
+export interface CodeSegment {
+  start: number;
+  label?: string;
+  lines: CodeLine[];
+}
+
+export interface BlockBase {
+  id: string;
+  group?: string;
+  width?: "wide" | number;
+  html?: string;
+  ns?: string;
+  local?: string;
+  /** Origin of the shown material. Null when it could not be resolved. Never the display stamp. */
+  provenance: Provenance | null;
+  /**
+   * Set when the block's source did not resolve. The host shows this instead of inventing a
+   * no-git reading from a null provenance. Absent on a block that resolved.
+   */
+  unavailable?: { reason: MaterialUnavailableReason; message: string };
+}
+
+export interface CodeBlockData extends BlockBase {
+  kind: "code";
+  variant?: "text";
+  title?: string;
+  path: string;
+  lang: string;
+  note?: string;
+  stamp?: string;
+  segments: CodeSegment[];
+}
+
+export interface CommentBlockData extends BlockBase {
+  kind: "comment";
+  author: string;
+  label?: string;
+  badge?: string;
+  html: string;
+}
+
+export interface ExplainBlockData extends BlockBase {
+  kind: "explain";
+  title?: string;
+  meta?: string;
+  html: string;
+}
+
+export type BlockData = CodeBlockData | CommentBlockData | ExplainBlockData;
+
+export interface AuthorData {
+  key: string;
+  name: string;
+  legend?: string | null;
+  light: string;
+  dark: string;
+}
+
+export interface GroupData {
+  key?: string;
+  title?: string;
+  place?: "auto" | "row" | "column" | "left" | "right";
+}
+
+export interface ArrangeNear {
+  id: string;
+  block: string;
+  a?: number;
+  b?: number;
+}
+
+export interface ArrangeData {
+  rows: string[][];
+  columns: string[][];
+  near: ArrangeNear[];
+}
+
+export type TourFocusEntry = string | [string, number, number];
+
+export interface TourStepData {
+  title: string;
+  caption: string;
+  note?: string;
+  focus: TourFocusEntry[];
+}
+
+export interface TourData {
+  id: string;
+  title: string;
+  steps: TourStepData[];
+}
+
+export interface ProjectPlacementDesc {
+  block: string;
+  x?: number;
+  y?: number;
+}
+
+export interface ProjectCanvasDesc {
+  id: string;
+  title: string;
+  placements: ProjectPlacementDesc[];
+}
+
+export interface PageData {
+  review: { id: string; title: string; storageKey: string };
+  project?: { id: string; title: string; canvases: ProjectCanvasDesc[] };
+  commitLine: string;
+  head: string;
+  authors: AuthorData[];
+  groups: Record<string, GroupData>;
+  blocks: BlockData[];
+  /** Links as written, in document order. See chips are here with origin "see"; the folded lists leave them out. */
+  links: LinkInput[];
+  tours: TourData[];
+  layout: Record<string, Pos> | null;
+  arrange: ArrangeData | null;
+}
+
+export interface LineTargetRef {
+  from: string;
+  author: string;
+  ref: string;
+  block: string;
+  whole?: false;
+  a: number;
+  b: number;
+}
+
+export interface WholeTargetRef {
+  from: string;
+  author: string;
+  ref: string;
+  block: string;
+  whole: true;
+}
+
+export type TargetRef = LineTargetRef | WholeTargetRef;
+
+export interface LineBox {
+  top: number;
+  h: number;
+}
+
+/** Measured DOM dimensions of a block (pure value object produced by measure.ts). */
+export interface BlockMeasure {
+  w: number;
+  h: number;
+  lines?: Readonly<Record<number, LineBox>>;
+  /** Map from data-ref string to vertical centre of the ref chip relative to the block top. */
+  chips?: Readonly<Record<string, number>>;
+}
+
+export type ArrowSide = "comment" | "code";
+
+export type ArrowEnd =
+  | { kind: "comment"; from: string; ref: string; author: string }
+  | { kind: "block"; block: string; author: string }
+  | { kind: "code"; block: string; a: number; b: number; author: string };
+
+export interface PinData {
+  id?: string;
+  n: number;
+  x: number;
+  y: number;
+  note: string;
+}

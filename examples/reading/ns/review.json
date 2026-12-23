@@ -1,0 +1,22 @@
+{
+  "format": "canvas-review/1",
+  "id": "reading-ns",
+  "title": "ns · імпортоване рев'ю",
+  "sources": {
+    "main": { "repo": "../../fixture/repo", "base": "v1", "head": "v2" }
+  },
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": [[1, 13]] },
+    { "id": "C2", "kind": "code", "path": "shop/cart.py", "lines": [[9, 19]] }
+  ],
+  "tours": [
+    {
+      "id": "walk",
+      "title": "Старий маршрут",
+      "steps": [
+        { "title": "money()", "focus": ["C1:8-9"], "caption": "Одна функція округлення." },
+        { "title": "Два округлення", "focus": ["C1:12-13", "C2:14-15"], "caption": "Спільний підпис для обох цілей групи.", "note": "C2 не входить у Collection A" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "format": "canvas-review/1",
+  "id": "arrange-order",
+  "title": "arrange: a tall comment about a later line, a short one about an earlier line",
+  "sources": { "main": { "repo": "../../../../examples/fixture/repo", "head": "v2" } },
+  "authors": { "a": "A" },
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "shop/pricing.py", "lines": "all" },
+    { "id": "Q1", "kind": "comment", "author": "a", "label": "Short, about line 5", "html": "<p>Short.</p>", "refs": [["C1:5", "CENT"]] },
+    { "id": "Q2", "kind": "comment", "author": "a", "label": "Tall, about line 9", "html": "<p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p><p>Tall.</p>", "refs": [["C1:9", "money"]] }
+  ],
+  "arrange": { "columns": [["C1"]], "near": { "Q1": "C1:5", "Q2": "C1:9" } }
+}

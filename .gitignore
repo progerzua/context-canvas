@@ -1,0 +1,16 @@
+examples/fixture/repo/
+examples/*/out/
+node_modules/
+.DS_Store
+core/test/fixtures/*/out/
+core/frontend/dist/
+examples/mockups/spatial-code-workspace.html
+
+.server-token
+.server.json
+_site/
+local-projects/
+
+examples/agent-hub-workspace/*/canvases/
+examples/agent-hub-workspace/*/blocks/
+examples/agent-hub-workspace/.*

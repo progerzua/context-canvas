@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>/*__STYLES__*/</style>
+<style>
+/* Minimal host layout: two independent Canvas containers in one DOM (no iframes). */
+.host-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; }
+.host-bar {
+  height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  background: var(--panel); border-bottom: 1px solid var(--border); font-size: 13px; z-index: 30;
+}
+.host-bar strong { font-weight: 650; }
+.host-bar .meta { color: var(--muted); font-size: 12px; }
+.host-bar .sp { margin-left: auto; }
+.host-bar button, .host-bar select {
+  font: inherit; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--panel); color: var(--text); cursor: pointer;
+}
+.host-bar button:hover { border-color: var(--muted); }
+.host-panes { flex: 1; display: flex; min-height: 0; position: relative; background: var(--bg); }
+.host-pane { position: relative; min-width: 240px; min-height: 0; height: 100%; }
+#pane-a { width: 42%; flex: none; }
+#pane-b { flex: 1; }
+#pane-b[hidden] { display: none; }
+#host-divider {
+  width: 6px; flex: none; cursor: col-resize; background: var(--border);
+  transition: background .15s;
+}
+#host-divider:hover, #host-divider.active { background: var(--mode-copy); }
+#host-divider[hidden] { display: none; }
+.host-pane.canvas-root:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mode-copy) 45%, transparent); }
+</style>
+</head>
+<body>
+<div class="host-shell">
+  <header class="host-bar">
+    <strong id="host-title"></strong>
+    <label class="meta">Канвас: <select id="host-canvas"></select></label>
+    <span class="meta" id="host-rev"></span>
+    <span class="sp"></span>
+    <button type="button" id="host-explain-code" title="Сфокусувати пояснення зліва, код справа">Пояснення ⇄ Код</button>
+    <button type="button" id="host-ext-cmd" title="Надіслати зовнішню команду через спільний store">Зовнішня команда</button>
+    <button type="button" id="host-theme-b" title="Перемкнути тему лише правої панелі">Тема B</button>
+    <button type="button" id="host-toggle-b">Закрити B</button>
+  </header>
+  <div class="host-panes" id="host-panes">
+    <section class="host-pane" id="pane-a" aria-label="Ліва панель Canvas"></section>
+    <div id="host-divider" role="separator" aria-orientation="vertical" aria-label="Змінити ширину панелей"></div>
+    <section class="host-pane" id="pane-b" aria-label="Права панель Canvas"></section>
+  </div>
+</div>
+<script>
+const DEMO_DATA = /*__DATA__*/null;
+const DEMO_CFG = /*__CONFIG__*/null;
+</script>
+<script>
+/*__FRONTEND__*/
+</script>
+<script>
+(() => {
+  const F = window.__canvasFrontend;
+  if (!F || !DEMO_DATA || !DEMO_DATA.project) throw new Error("Dual-views demo requires project data and frontend bundle");
+
+  const project = DEMO_DATA.project;
+  const projectId = project.id;
+  const blockIds = DEMO_DATA.blocks.map(b => b.id);
+  const wsKey = `dual-demo:${projectId}`;
+
+  let delayMs = 0;
+  let failWrites = false;
+  const dispatched = [];
+
+  const store = F.createProjectLocalStore(project, blockIds, {
+    persist() {
+      if (failWrites) throw new Error("simulated write failure");
+    },
+    schedule: fn => {
+      if (delayMs > 0) window.setTimeout(fn, delayMs);
+      else fn();
+    },
+    onCommand: (cmd, outcome) => {
+      dispatched.push({ cmd, ok: outcome.result.ok, rev: outcome.snapshot ? outcome.snapshot.rev : null });
+    },
+  });
+
+  let currentCanvasId =
+    (DEMO_CFG && project.canvases.some(c => c.id === DEMO_CFG.canvas) && DEMO_CFG.canvas) ||
+    project.canvases[0].id;
+
+  const paneAEl = document.getElementById("pane-a");
+  const paneBEl = document.getElementById("pane-b");
+  const dividerEl = document.getElementById("host-divider");
+  const canvasSel = document.getElementById("host-canvas");
+  const revEl = document.getElementById("host-rev");
+  const toggleBBtn = document.getElementById("host-toggle-b");
+
+  document.getElementById("host-title").textContent = `${project.title} · Independent Views`;
+  canvasSel.innerHTML = project.canvases
+    .map(c => `<option value="${F.escHtml(c.id)}">${F.escHtml(c.title)} (${F.escHtml(c.id)})</option>`)
+    .join("");
+  canvasSel.value = currentCanvasId;
+
+  const loadView = key => {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : null;
+    } catch {
+      return null;
+    }
+  };
+  const saveView = (key, v) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch {}
+  };
+
+  let sharedPort = null;
+  let paneA = null;
+  let paneB = null;
+  let themeB = null;
+  let unsubStatus = null;
+
+  const updateRevBadge = () => {
+    const snap = store.getSnapshot(projectId, currentCanvasId);
+    const subs = store.subscriberCount(projectId, currentCanvasId);
+    revEl.textContent = snap ? `rev ${snap.rev} · блоків ${Object.keys(snap.placements).length} · підписок ${subs}` : "";
+  };
+
+  const watchStatus = () => {
+    if (unsubStatus) unsubStatus();
+    unsubStatus = store.subscribe(projectId, currentCanvasId, () => updateRevBadge());
+    updateRevBadge();
+  };
+
+  // Host owns the shared CanvasStatePort; each pane only unsubscribes on dispose().
+  const ensureSharedPort = () => {
+    if (sharedPort && sharedPort.projectId === projectId && sharedPort.canvasId === currentCanvasId) return sharedPort;
+    if (sharedPort) sharedPort.dispose();
+    sharedPort = store.forCanvas(projectId, currentCanvasId);
+    return sharedPort;
+  };
+
+  const mountPaneA = () => {
+    if (paneA) paneA.dispose();
+    const viewKey = F.paneViewKey(wsKey, `${projectId}~${currentCanvasId}`, "left");
+    paneA = F.mountCanvas(paneAEl, {
+      data: DEMO_DATA,
+      paneId: "left",
+      port: ensureSharedPort(),
+      compact: true,
+      initialFocus: DEMO_CFG && DEMO_CFG.left ? [DEMO_CFG.left] : [],
+      viewStorage: { load: () => loadView(viewKey), save: v => saveView(viewKey, v) },
+      onNavigateOtherPane: end => {
+        if (!paneB) openPaneB();
+        paneB.focus(end, { remember: true, flash: true });
+      },
+    });
+    updateRevBadge();
+    return paneA;
+  };
+
+  const openPaneB = () => {
+    if (paneB) paneB.dispose();
+    paneBEl.hidden = false;
+    dividerEl.hidden = false;
+    toggleBBtn.textContent = "Закрити B";
+    const viewKey = F.paneViewKey(wsKey, `${projectId}~${currentCanvasId}`, "right");
+    const inputs = {
+      data: DEMO_DATA,
+      paneId: "right",
+      port: ensureSharedPort(),
+      compact: true,
+      initialFocus: DEMO_CFG && DEMO_CFG.right ? [DEMO_CFG.right] : [],
+      viewStorage: { load: () => loadView(viewKey), save: v => saveView(viewKey, v) },
+      onNavigateOtherPane: end => {
+        if (paneA) paneA.focus(end, { remember: true, flash: true });
+      },
+    };
+    if (themeB) inputs.theme = themeB;
+    paneB = F.mountCanvas(paneBEl, inputs);
+    updateRevBadge();
+    return paneB;
+  };
+
+  const closePaneB = () => {
+    if (paneB) {
+      paneB.dispose();
+      paneB = null;
+    }
+    paneBEl.hidden = true;
+    dividerEl.hidden = true;
+    toggleBBtn.textContent = "Відкрити B";
+    updateRevBadge();
+  };
+
+  const openCanvas = cid => {
+    if (paneA) {
+      paneA.dispose();
+      paneA = null;
+    }
+    if (paneB) {
+      paneB.dispose();
+      paneB = null;
+    }
+    if (sharedPort) {
+      sharedPort.dispose();
+      sharedPort = null;
+    }
+    currentCanvasId = cid;
+    canvasSel.value = cid;
+    watchStatus();
+    mountPaneA();
+    openPaneB();
+  };
+
+  canvasSel.addEventListener("change", () => openCanvas(canvasSel.value));
+  toggleBBtn.addEventListener("click", () => {
+    if (paneB) closePaneB();
+    else openPaneB();
+  });
+  document.getElementById("host-explain-code").addEventListener("click", () => {
+    if (paneA && DEMO_CFG?.left) paneA.focus(DEMO_CFG.left, { remember: true, flash: true });
+    if (paneB && DEMO_CFG?.right) paneB.focus(DEMO_CFG.right, { remember: true, flash: true });
+  });
+  document.getElementById("host-theme-b").addEventListener("click", () => {
+    themeB = themeB === "dark" ? "light" : "dark";
+    if (paneB) paneB.setTheme(themeB);
+  });
+  document.getElementById("host-ext-cmd").addEventListener("click", () => {
+    store.dispatch({
+      kind: "pin.add",
+      id: F.opId(),
+      project: projectId,
+      canvas: currentCanvasId,
+      pin: { id: F.pinId(), x: 180, y: 240, note: "Зовнішня мітка (агент)" },
+    });
+  });
+
+  // Divider drag resizes panes without resizing the browser window.
+  let draggingDivider = false;
+  dividerEl.addEventListener("pointerdown", e => {
+    draggingDivider = true;
+    dividerEl.classList.add("active");
+    dividerEl.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  dividerEl.addEventListener("pointermove", e => {
+    if (!draggingDivider) return;
+    const rect = document.getElementById("host-panes").getBoundingClientRect();
+    const w = Math.max(260, Math.min(e.clientX - rect.left, rect.width - 260));
+    paneAEl.style.width = `${Math.round(w)}px`;
+  });
+  const endDivider = () => {
+    draggingDivider = false;
+    dividerEl.classList.remove("active");
+  };
+  dividerEl.addEventListener("pointerup", endDivider);
+  dividerEl.addEventListener("pointercancel", endDivider);
+
+  openCanvas(currentCanvasId);
+
+  window.__dualDemo = {
+    store,
+    projectId,
+    getCanvasId: () => currentCanvasId,
+    getPaneA: () => paneA,
+    getPaneB: () => paneB,
+    openPaneB,
+    closePaneB,
+    openCanvas,
+    dispatched,
+    setDelayMs: ms => {
+      delayMs = ms;
+    },
+    setFailWrites: v => {
+      failWrites = Boolean(v);
+    },
+    externalDispatch: cmd => store.dispatch(cmd),
+    subscriberCount: () => store.subscriberCount(projectId, currentCanvasId),
+  };
+})();
+</script>
+</body>
+</html>

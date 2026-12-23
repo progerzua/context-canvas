@@ -1,0 +1,1373 @@
+{
+  "format": "canvas-review/1",
+  "id": "agent-hub-pr1-2893dfa",
+  "title": "Agent Hub · PR #1 · Job delegation",
+  "authors": {
+    "codex": "Codex"
+  },
+  "blocks": [
+    {
+      "id": "C1",
+      "kind": "code",
+      "path": "lib/agenthub/cli.py",
+      "segments": [
+        {
+          "start": 143,
+          "lines": [
+            {
+              "n": 143,
+              "text": "    job_id = f\"{now():%Y%m%d-%H%M%S}-{a.role}-{secrets.token_hex(2)}\"",
+              "added": true
+            },
+            {
+              "n": 144,
+              "text": "    d = JOBS / cfg[\"name\"] / job_id",
+              "added": true
+            },
+            {
+              "n": 145,
+              "text": "    d.mkdir(parents=True)",
+              "added": true
+            },
+            {
+              "n": 146,
+              "text": "    job = {",
+              "added": true
+            },
+            {
+              "n": 147,
+              "text": "        \"id\": job_id, \"project\": cfg[\"name\"], \"role\": a.role, \"harness\": a.harness or \"auto\",",
+              "added": true
+            },
+            {
+              "n": 148,
+              "text": "        \"model\": a.model or f\"{a.role}.{slot}\", \"effort\": a.effort,",
+              "added": true
+            },
+            {
+              "n": 149,
+              "text": "        \"route\": None if a.harness else {\"slot\": slot, \"tried\": [], \"fallbacks\": []}, \"repo\": cfg[\"repo\"],",
+              "added": true
+            },
+            {
+              "n": 150,
+              "text": "        \"track\": preset if pipeline else None, \"pipeline\": pipeline, \"design_approval\": a.design_approval, \"branch\": a.branch, \"task\": a.task,",
+              "added": true
+            },
+            {
+              "n": 151,
+              "text": "        \"inputs\": [str(Path(p).expanduser().resolve()) for p in a.inputs],",
+              "added": true
+            },
+            {
+              "n": 152,
+              "text": "        \"parent\": os.environ.get(\"AGENT_JOB_ID\"), \"created\": now().isoformat(timespec=\"seconds\"),",
+              "added": true
+            },
+            {
+              "n": 153,
+              "text": "        \"turn\": 0, \"session\": None, \"workdir\": None,",
+              "added": true
+            },
+            {
+              "n": 154,
+              "text": "    }",
+              "added": true
+            },
+            {
+              "n": 155,
+              "text": "    (d / \"job.json\").write_text(json.dumps(job, indent=2))",
+              "added": true
+            },
+            {
+              "n": 156,
+              "text": "    (d / \"status\").write_text(\"queued\")",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C2",
+      "kind": "code",
+      "path": "lib/agenthub/server.py",
+      "segments": [
+        {
+          "start": 405,
+          "lines": [
+            {
+              "n": 405,
+              "text": "def schedule(running, rr):",
+              "added": true
+            },
+            {
+              "n": 406,
+              "text": "    \"\"\"Start queued jobs: projects take turns (round-robin), within limits per project, harness and orchestrators.\"\"\"",
+              "added": true
+            },
+            {
+              "n": 407,
+              "text": "    queued = {}",
+              "added": true
+            },
+            {
+              "n": 408,
+              "text": "    for st in sorted(JOBS.glob(\"*/*/status\")):",
+              "added": true
+            },
+            {
+              "n": 409,
+              "text": "        if read(st).strip() == \"queued\":",
+              "added": true
+            },
+            {
+              "n": 410,
+              "text": "            queued.setdefault(st.parent.parent.name, []).append(st.parent)",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 428,
+          "lines": [
+            {
+              "n": 428,
+              "text": "            for d in list(queued[name]):  # oldest first; skip jobs whose slot is full",
+              "added": true
+            },
+            {
+              "n": 429,
+              "text": "                job = json.loads(read(d / \"job.json\", \"{}\"))",
+              "added": true
+            },
+            {
+              "n": 430,
+              "text": "                cfg, why = validate(job, d)",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 462,
+          "lines": [
+            {
+              "n": 462,
+              "text": "                queued[name].remove(d)",
+              "added": true
+            },
+            {
+              "n": 463,
+              "text": "                r = start_job(d, job, cfg)",
+              "added": true
+            },
+            {
+              "n": 464,
+              "text": "                if r:",
+              "added": true
+            },
+            {
+              "n": 465,
+              "text": "                    running.append(r)",
+              "added": true
+            },
+            {
+              "n": 466,
+              "text": "                rr[0] = name",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 513,
+          "lines": [
+            {
+              "n": 513,
+              "text": "        else:",
+              "added": true
+            },
+            {
+              "n": 514,
+              "text": "            schedule(running, rr)",
+              "added": true
+            },
+            {
+              "n": 515,
+              "text": "        time.sleep(TICK)",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C3",
+      "kind": "code",
+      "path": "lib/agenthub/cli.py",
+      "segments": [
+        {
+          "start": 226,
+          "lines": [
+            {
+              "n": 226,
+              "text": "def cmd_cancel(a):",
+              "added": true
+            },
+            {
+              "n": 227,
+              "text": "    d = find_job(a.id)",
+              "added": true
+            },
+            {
+              "n": 228,
+              "text": "    if not d:",
+              "added": true
+            },
+            {
+              "n": 229,
+              "text": "        sys.exit(f\"no such job: {a.id}\")",
+              "added": true
+            },
+            {
+              "n": 230,
+              "text": "    st = read(d / \"status\").strip()",
+              "added": true
+            },
+            {
+              "n": 231,
+              "text": "    if st in (\"queued\", \"interrupted\"):",
+              "added": true
+            },
+            {
+              "n": 232,
+              "text": "        (d / \"pending_reply.json\").unlink(missing_ok=True)",
+              "added": true
+            },
+            {
+              "n": 233,
+              "text": "        (d / \"status\").write_text(\"cancelled\")",
+              "added": true
+            },
+            {
+              "n": 234,
+              "text": "        print(\"cancelled\")",
+              "added": true
+            },
+            {
+              "n": 235,
+              "text": "    elif st == \"running\":",
+              "added": true
+            },
+            {
+              "n": 236,
+              "text": "        (d / \"cancel\").write_text(now().isoformat())",
+              "added": true
+            },
+            {
+              "n": 237,
+              "text": "        print(\"cancel requested; the server stops it within a few seconds\")",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C4",
+      "kind": "code",
+      "path": "lib/agenthub/server.py",
+      "segments": [
+        {
+          "start": 439,
+          "lines": [
+            {
+              "n": 439,
+              "text": "                orch = job[\"role\"] == \"orchestrator\"",
+              "added": true
+            },
+            {
+              "n": 440,
+              "text": "                if job.get(\"harness\") == \"auto\":",
+              "added": true
+            },
+            {
+              "n": 441,
+              "text": "                    c, never = pick_route(job, cfg, running)",
+              "added": true
+            },
+            {
+              "n": 442,
+              "text": "                    if never:",
+              "added": true
+            },
+            {
+              "n": 443,
+              "text": "                        queued[name].remove(d)",
+              "added": true
+            },
+            {
+              "n": 444,
+              "text": "                        (d / \"result.md\").write_text(f\"Summary: not started — {never}\\n\\nSERVER: {never}\\n\\n\"",
+              "added": true
+            },
+            {
+              "n": 445,
+              "text": "                                                     f\"STATUS: blocked — {never}\\n\")",
+              "added": true
+            },
+            {
+              "n": 446,
+              "text": "                        finish(d, job, \"blocked\")",
+              "added": true
+            },
+            {
+              "n": 447,
+              "text": "                        continue",
+              "added": true
+            },
+            {
+              "n": 448,
+              "text": "                    if not c:",
+              "added": true
+            },
+            {
+              "n": 449,
+              "text": "                        continue  # its harness is busy: wait for it",
+              "added": true
+            },
+            {
+              "n": 450,
+              "text": "                    job.update(harness=c[\"harness\"], model=c[\"model\"], effort=c.get(\"effort\"))",
+              "added": true
+            },
+            {
+              "n": 451,
+              "text": "                    job[\"route\"][\"bound\"] = ckey(c)",
+              "added": true
+            },
+            {
+              "n": 452,
+              "text": "                    save_job(d, job)",
+              "added": true
+            },
+            {
+              "n": 453,
+              "text": "                mine = [x for x in running if x[\"job\"][\"project\"] == name and (x[\"job\"][\"role\"] == \"orchestrator\") == orch]",
+              "added": true
+            },
+            {
+              "n": 454,
+              "text": "                if len(mine) >= (cfg[\"orchestrators\"] if orch else cfg[\"parallel\"]):",
+              "added": true
+            },
+            {
+              "n": 455,
+              "text": "                    continue",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C5",
+      "kind": "code",
+      "path": "lib/agenthub/routing.py",
+      "segments": [
+        {
+          "start": 110,
+          "lines": [
+            {
+              "n": 110,
+              "text": "def pick_route(job, cfg, running):",
+              "added": true
+            },
+            {
+              "n": 111,
+              "text": "    \"\"\"(candidate, None) to start now; (None, None) to wait; (None, reason) when nothing can ever run it.\"\"\"",
+              "added": true
+            },
+            {
+              "n": 112,
+              "text": "    route = job.get(\"route\") or {}",
+              "added": true
+            },
+            {
+              "n": 113,
+              "text": "    marks, tried = down_marks(), set(route.get(\"tried\") or [])",
+              "added": true
+            },
+            {
+              "n": 114,
+              "text": "    busy = lambda h: sum(x[\"job\"][\"harness\"] == h and x[\"job\"][\"role\"] != \"orchestrator\" for x in running) \\",
+              "added": true
+            },
+            {
+              "n": 115,
+              "text": "        >= harness_limit(h)",
+              "added": true
+            },
+            {
+              "n": 116,
+              "text": "    usable, skipped = [], []",
+              "added": true
+            },
+            {
+              "n": 117,
+              "text": "    for c in candidates(job[\"role\"], route.get(\"slot\", \"main\"), cfg[\"name\"]):",
+              "added": true
+            },
+            {
+              "n": 118,
+              "text": "        why = (\"tried\" if ckey(c) in tried else None) or harness_refusal(c[\"harness\"], cfg, job[\"role\"]) \\",
+              "added": true
+            },
+            {
+              "n": 119,
+              "text": "            or (f\"down: {is_down(c, marks)['reason'][:80]}\" if is_down(c, marks) else None) or route_problems(job, c)",
+              "added": true
+            },
+            {
+              "n": 120,
+              "text": "        (skipped if why else usable).append((c, why))",
+              "added": true
+            },
+            {
+              "n": 121,
+              "text": "    low = [(c, w) for c, _ in usable if (w := quota_low(c))]",
+              "added": true
+            },
+            {
+              "n": 122,
+              "text": "    if low and len(low) < len(usable):  # prefer candidates with quota left; if none has, try anyway",
+              "added": true
+            },
+            {
+              "n": 123,
+              "text": "        usable = [(c, w) for c, w in usable if c not in [x for x, _ in low]]",
+              "added": true
+            },
+            {
+              "n": 124,
+              "text": "    if not usable:",
+              "added": true
+            },
+            {
+              "n": 125,
+              "text": "        return None, \"no usable candidate: \" + \"; \".join(f\"{ckey(c)} ({w})\" for c, w in skipped) if skipped \\",
+              "added": true
+            },
+            {
+              "n": 126,
+              "text": "            else f\"no candidates for {job['role']}.{route.get('slot', 'main')} in routing.json\"",
+              "added": true
+            },
+            {
+              "n": 127,
+              "text": "    first = usable[0][0]",
+              "added": true
+            },
+            {
+              "n": 128,
+              "text": "    if job[\"role\"] == \"orchestrator\" or not busy(first[\"harness\"]):",
+              "added": true
+            },
+            {
+              "n": 129,
+              "text": "        return first, None",
+              "added": true
+            },
+            {
+              "n": 130,
+              "text": "    if (routing().get(\"when_busy\") or \"wait\") == \"next_subscription\":",
+              "added": true
+            },
+            {
+              "n": 131,
+              "text": "        for c, _ in usable[1:]:",
+              "added": true
+            },
+            {
+              "n": 132,
+              "text": "            if c[\"harness\"] not in METERED and not busy(c[\"harness\"]):",
+              "added": true
+            },
+            {
+              "n": 133,
+              "text": "                return c, None",
+              "added": true
+            },
+            {
+              "n": 134,
+              "text": "    return None, None",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C6",
+      "kind": "code",
+      "path": "lib/agenthub/server.py",
+      "segments": [
+        {
+          "start": 81,
+          "lines": [
+            {
+              "n": 81,
+              "text": "        p = subprocess.Popen(cmd, cwd=workdir, stdout=out, stderr=err, stdin=subprocess.DEVNULL,",
+              "added": true
+            },
+            {
+              "n": 82,
+              "text": "                             env=dict(os.environ, AGENT_JOB_ID=job[\"id\"],",
+              "added": true
+            },
+            {
+              "n": 83,
+              "text": "                                      **(UNSIGNED_ENV if ROLES[job[\"role\"]][1] and signing_mode(cfg) == \"later\" else {}),",
+              "added": true
+            },
+            {
+              "n": 84,
+              "text": "                                      **(identity_env(cfg) if ROLES[job[\"role\"]][1] else {}),",
+              "added": true
+            },
+            {
+              "n": 85,
+              "text": "                                      **({\"CLAUDE_CONFIG_DIR\": CLAUDE_CONFIG_DIR}",
+              "added": true
+            },
+            {
+              "n": 86,
+              "text": "                                         if job[\"harness\"] == \"claude-code\" and CLAUDE_CONFIG_DIR else {})),",
+              "added": true
+            },
+            {
+              "n": 87,
+              "text": "                             start_new_session=True)",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 94,
+          "lines": [
+            {
+              "n": 94,
+              "text": "    job.update(pid=p.pid, pid_start=proc_start(p.pid))",
+              "added": true
+            },
+            {
+              "n": 95,
+              "text": "    save_job(d, job)",
+              "added": true
+            },
+            {
+              "n": 96,
+              "text": "    (d / \"status\").write_text(\"running\")",
+              "added": true
+            },
+            {
+              "n": 97,
+              "text": "    log(f\"start {job['id']} turn {turn} pid={p.pid} {job['harness']}/{job['model']}\")",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 187,
+          "lines": [
+            {
+              "n": 187,
+              "text": "    if not forced and (error or rc != 0):",
+              "added": true
+            },
+            {
+              "n": 188,
+              "text": "        hf = harness_failure(d, error)",
+              "added": true
+            },
+            {
+              "n": 189,
+              "text": "        if hf:",
+              "added": true
+            },
+            {
+              "n": 190,
+              "text": "            kind, why = hf",
+              "added": true
+            },
+            {
+              "n": 191,
+              "text": "            mark_down(job[\"harness\"] if kind != \"model\" else f\"{job['harness']}/{job['model']}\", kind, why)",
+              "added": true
+            },
+            {
+              "n": 192,
+              "text": "            if job.get(\"route\") and job.get(\"turn\", 1) <= 1 and fallback(d, job, kind, why):",
+              "added": true
+            },
+            {
+              "n": 193,
+              "text": "                return",
+              "added": true
+            },
+            {
+              "n": 194,
+              "text": "    if forced:",
+              "added": true
+            },
+            {
+              "n": 195,
+              "text": "        status = forced",
+              "added": true
+            },
+            {
+              "n": 196,
+              "text": "    elif error or changed:",
+              "added": true
+            },
+            {
+              "n": 197,
+              "text": "        status = \"failed\"",
+              "added": true
+            },
+            {
+              "n": 198,
+              "text": "    elif rc != 0 and not res.strip():",
+              "added": true
+            },
+            {
+              "n": 199,
+              "text": "        status = \"failed\"",
+              "added": true
+            },
+            {
+              "n": 200,
+              "text": "    elif re.search(r\"^STATUS:\\s*blocked\", res, re.M | re.I):",
+              "added": true
+            },
+            {
+              "n": 201,
+              "text": "        status = \"blocked\"",
+              "added": true
+            },
+            {
+              "n": 202,
+              "text": "    elif rc != 0:",
+              "added": true
+            },
+            {
+              "n": 203,
+              "text": "        status = \"failed\"",
+              "added": true
+            },
+            {
+              "n": 204,
+              "text": "    else:",
+              "added": true
+            },
+            {
+              "n": 205,
+              "text": "        status = \"done\"",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C7",
+      "kind": "code",
+      "path": "lib/agenthub/server.py",
+      "segments": [
+        {
+          "start": 216,
+          "lines": [
+            {
+              "n": 216,
+              "text": "def fallback(d, job, kind, why):",
+              "added": true
+            },
+            {
+              "n": 217,
+              "text": "    \"\"\"Requeue a routed job on its next candidate after a harness failure on its first turn.\"\"\"",
+              "added": true
+            },
+            {
+              "n": 218,
+              "text": "    route = job[\"route\"]",
+              "added": true
+            },
+            {
+              "n": 219,
+              "text": "    tried = route.setdefault(\"tried\", [])",
+              "added": true
+            },
+            {
+              "n": 220,
+              "text": "    tried.append(route.get(\"bound\") or f\"{job['harness']}/{job['model']}\")",
+              "added": true
+            },
+            {
+              "n": 221,
+              "text": "    route.setdefault(\"fallbacks\", []).append(f\"{route.get('bound')} → {kind}: {why[:160]}\")",
+              "added": true
+            },
+            {
+              "n": 222,
+              "text": "    if len(tried) >= 5:",
+              "added": true
+            },
+            {
+              "n": 223,
+              "text": "        return False  # out of candidates: reap() records this run with the final status",
+              "added": true
+            },
+            {
+              "n": 224,
+              "text": "    job.setdefault(\"runs\", []).append(run_record(d, job, \"failed\"))",
+              "added": true
+            },
+            {
+              "n": 225,
+              "text": "    hist = d / \"history\"",
+              "added": true
+            },
+            {
+              "n": 226,
+              "text": "    hist.mkdir(exist_ok=True)",
+              "added": true
+            },
+            {
+              "n": 227,
+              "text": "    for f in (\"result.md\", \"stdout.log\", \"run.log\"):",
+              "added": true
+            },
+            {
+              "n": 228,
+              "text": "        if (d / f).exists():",
+              "added": true
+            },
+            {
+              "n": 229,
+              "text": "            (d / f).rename(hist / f\"fallback{len(tried)}-{f}\")",
+              "added": true
+            },
+            {
+              "n": 230,
+              "text": "    job.update(harness=\"auto\", model=f\"{job['role']}.{route.get('slot', 'main')}\", effort=None, session=None,",
+              "added": true
+            },
+            {
+              "n": 231,
+              "text": "               turn=0, started=None, finished=None, pid=None, pid_start=None)",
+              "added": true
+            },
+            {
+              "n": 232,
+              "text": "    route.pop(\"bound\", None)",
+              "added": true
+            },
+            {
+              "n": 233,
+              "text": "    save_job(d, job)",
+              "added": true
+            },
+            {
+              "n": 234,
+              "text": "    (d / \"status\").write_text(\"queued\")",
+              "added": true
+            },
+            {
+              "n": 235,
+              "text": "    log(f\"fallback {d.name}: {tried[-1]} {kind}; requeued for the next candidate\")",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C8",
+      "kind": "code",
+      "path": "tests/test_server.py",
+      "segments": [
+        {
+          "start": 671,
+          "lines": [
+            {
+              "n": 671,
+              "text": "    def test_routing_picks_by_priority_and_falls_back_on_quota(self):",
+              "added": true
+            },
+            {
+              "n": 672,
+              "text": "        self.h.start()",
+              "added": true
+            },
+            {
+              "n": 673,
+              "text": "        e1 = self.h.route(\"explorer\")",
+              "added": true
+            },
+            {
+              "n": 674,
+              "text": "        self.h.wait(e1)",
+              "added": true
+            },
+            {
+              "n": 675,
+              "text": "        j = self.h.job(e1)",
+              "added": true
+            },
+            {
+              "n": 676,
+              "text": "        self.assertEqual((j[\"harness\"], j[\"model\"], self.h.status(e1)), (\"claude-code\", \"claude-sonnet-5-5\", \"done\"))",
+              "added": true
+            },
+            {
+              "n": 677,
+              "text": "        self.h.harness_down(\"claude\")",
+              "added": true
+            },
+            {
+              "n": 678,
+              "text": "        e2 = self.h.route(\"explorer\")",
+              "added": true
+            },
+            {
+              "n": 679,
+              "text": "        self.h.wait(e2)",
+              "added": true
+            },
+            {
+              "n": 680,
+              "text": "        j = self.h.job(e2)",
+              "added": true
+            },
+            {
+              "n": 681,
+              "text": "        self.assertEqual((j[\"harness\"], j[\"model\"], self.h.status(e2)), (\"agy\", \"gemini-4-hydrogen-high\", \"done\"))",
+              "added": true
+            },
+            {
+              "n": 682,
+              "text": "        self.assertIn(\"SERVER: routed after harness failures\", self.h.result(e2))",
+              "added": true
+            },
+            {
+              "n": 683,
+              "text": "        self.assertIn(\"quota\", self.h.result(e2))",
+              "added": true
+            },
+            {
+              "n": 684,
+              "text": "        self.assertTrue(list((self.h.job_dir(e2) / \"history\").glob(\"fallback1-*\")))",
+              "added": true
+            },
+            {
+              "n": 685,
+              "text": "        shown = self.h.agent(\"routing\").stdout",
+              "added": true
+            },
+            {
+              "n": 686,
+              "text": "        self.assertIn(\"claude-code\", shown.split(\"Down now:\")[1])",
+              "added": true
+            },
+            {
+              "n": 687,
+              "text": "        n = len(self.h.calls(\"claude\"))",
+              "added": true
+            },
+            {
+              "n": 688,
+              "text": "        e3 = self.h.route(\"explorer\")  # claude-code is marked down: straight to agy, no claude call",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C9",
+      "kind": "code",
+      "path": "lib/agenthub/server.py",
+      "segments": [
+        {
+          "start": 367,
+          "lines": [
+            {
+              "n": 367,
+              "text": "def recover(running):",
+              "added": true
+            },
+            {
+              "n": 368,
+              "text": "    \"\"\"At start: adopt harness processes that survived a crash; resume or rerun interrupted jobs.\"\"\"",
+              "added": true
+            },
+            {
+              "n": 369,
+              "text": "    orchestrators = []",
+              "added": true
+            },
+            {
+              "n": 370,
+              "text": "    for st in sorted(JOBS.glob(\"*/*/status\")):",
+              "added": true
+            },
+            {
+              "n": 371,
+              "text": "        status = read(st).strip()",
+              "added": true
+            },
+            {
+              "n": 372,
+              "text": "        if status not in (\"running\", \"interrupted\"):",
+              "added": true
+            },
+            {
+              "n": 373,
+              "text": "            continue",
+              "added": true
+            },
+            {
+              "n": 374,
+              "text": "        d = st.parent",
+              "added": true
+            },
+            {
+              "n": 375,
+              "text": "        job = json.loads(read(d / \"job.json\", \"{}\"))",
+              "added": true
+            },
+            {
+              "n": 376,
+              "text": "        cfg = load_project(d.parent.name)",
+              "added": true
+            },
+            {
+              "n": 377,
+              "text": "        pid = job.get(\"pid\")",
+              "added": true
+            },
+            {
+              "n": 378,
+              "text": "        if status == \"running\" and cfg and pid and job.get(\"pid_start\") and proc_start(pid) == job[\"pid_start\"]:",
+              "added": true
+            }
+          ]
+        },
+        {
+          "start": 487,
+          "lines": [
+            {
+              "n": 487,
+              "text": "    recover(running)",
+              "added": true
+            },
+            {
+              "n": 488,
+              "text": "    log(f\"server up pid={os.getpid()}\")",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "E1",
+      "kind": "explain",
+      "title": "01 / Who runs the job?",
+      "file": "explain/1.html",
+      "width": 630
+    },
+    {
+      "id": "E2",
+      "kind": "explain",
+      "title": "02 / How does a role get a model?",
+      "file": "explain/2.html",
+      "width": 630
+    },
+    {
+      "id": "E3",
+      "kind": "explain",
+      "title": "03 / What happens after launch?",
+      "file": "explain/3.html",
+      "width": 630
+    },
+    {
+      "id": "Q1",
+      "kind": "comment",
+      "author": "codex",
+      "label": "A cancelled job can still start",
+      "badge": "P1",
+      "html": "<p>The CLI can report cancellation after the scheduler has read the queue. The server can still launch that job, allowing a writer to change files. Guard cancellation and the transition from queued to starting with the same lock. Cancel during validation and assert that start_job never runs.</p>",
+      "refs": [
+        [
+          "C3:231-236",
+          "Confirmation"
+        ],
+        [
+          "C2:408-410",
+          "Queue snapshot"
+        ],
+        [
+          "C2:462-463",
+          "Launch"
+        ]
+      ]
+    },
+    {
+      "id": "Q2",
+      "kind": "comment",
+      "author": "codex",
+      "label": "One malformed record stops the server",
+      "badge": "P1",
+      "html": "<p>An incomplete job.json raises JSONDecodeError before validation. The exception escapes the loop. After a restart the scheduler reads the same file again. Isolate read errors, reject the bad record and test that the next valid job runs.</p>",
+      "refs": [
+        [
+          "C2:428-430",
+          "Read"
+        ],
+        [
+          "C2:513-515",
+          "Main loop"
+        ],
+        [
+          "C9:370-375",
+          "Recovery"
+        ]
+      ]
+    },
+    {
+      "id": "Q3",
+      "kind": "comment",
+      "author": "codex",
+      "label": "The scheduler binds a route too early",
+      "badge": "P2",
+      "html": "<p>With parallel=1, the second job gets a specific CLI while waiting. If that CLI goes down, the next pass skips pick_route and tries the stale choice. Save the binding after the capacity check. Test a change in availability while the job waits.</p>",
+      "refs": [
+        [
+          "C4:450-455",
+          "Write before capacity check"
+        ],
+        [
+          "C4:440-441",
+          "Auto routes only"
+        ],
+        [
+          "C5:117-120",
+          "Availability filter"
+        ]
+      ]
+    },
+    {
+      "id": "C10",
+      "kind": "code",
+      "path": "tests/test_server.py",
+      "segments": [
+        {
+          "start": 77,
+          "lines": [
+            {
+              "n": 77,
+              "text": "        self.assertEqual(ro[ro.index(\"--permission-mode\") + 1], \"dontAsk\")",
+              "added": true
+            },
+            {
+              "n": 78,
+              "text": "        self.assertIn(\"Edit\", ro[ro.index(\"--disallowedTools\"):])",
+              "added": true
+            },
+            {
+              "n": 79,
+              "text": "        self.assertEqual(rw[rw.index(\"--permission-mode\") + 1], \"acceptEdits\")",
+              "added": true
+            },
+            {
+              "n": 80,
+              "text": "        self.assertTrue(json.loads(rw[rw.index(\"--settings\") + 1])[\"sandbox\"][\"enabled\"])",
+              "added": true
+            },
+            {
+              "n": 81,
+              "text": "        self.assertIn(\"--add-dir\", rw)",
+              "added": true
+            },
+            {
+              "n": 82,
+              "text": "        self.assertTrue(calls[\"claude-opus-5-5\"][\"claude_config_dir\"])",
+              "added": true
+            },
+            {
+              "n": 83,
+              "text": "        first = self.h.job(rev)[\"session\"]",
+              "added": true
+            },
+            {
+              "n": 84,
+              "text": "        self.assertTrue(first)",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "C11",
+      "kind": "code",
+      "path": "lib/agenthub/config.py",
+      "segments": [
+        {
+          "start": 112,
+          "lines": [
+            {
+              "n": 112,
+              "text": "# Claude Code keeps its account in CLAUDE_CONFIG_DIR (default ~/.claude). The login service does not inherit the",
+              "added": true
+            },
+            {
+              "n": 113,
+              "text": "# shell's variable, so set \"claude_config_dir\" in local.json when you use another one; None keeps Claude's default.",
+              "added": true
+            },
+            {
+              "n": 114,
+              "text": "CLAUDE_CONFIG_DIR = (os.environ.get(\"CLAUDE_CONFIG_DIR\")",
+              "added": true
+            },
+            {
+              "n": 115,
+              "text": "                     or (str(Path(LOCAL[\"claude_config_dir\"]).expanduser()) if LOCAL.get(\"claude_config_dir\") else None))",
+              "added": true
+            }
+          ]
+        }
+      ],
+      "stamp": "2893dfa",
+      "lang": "py"
+    },
+    {
+      "id": "Q4",
+      "kind": "comment",
+      "author": "codex",
+      "label": "The test depends on local configuration",
+      "badge": "P2",
+      "html": "<p>In the original review, the assertion at line 82 failed twice with None when CLAUDE_CONFIG_DIR was unset. An explicit path made it pass. Set a temporary directory for the test server, assert that exact path and test the default separately.</p>",
+      "refs": [
+        [
+          "C10:82",
+          "Assertion"
+        ],
+        [
+          "C11:112-115",
+          "Default behavior"
+        ]
+      ]
+    }
+  ],
+  "arrange": {
+    "rows": [
+      [
+        "E1",
+        "E2",
+        "E3"
+      ]
+    ],
+    "columns": [
+      [
+        "C1",
+        "C2",
+        "C3",
+        "C9"
+      ],
+      [
+        "C4",
+        "C5",
+        "C10",
+        "C11"
+      ],
+      [
+        "C6",
+        "C7",
+        "C8"
+      ]
+    ],
+    "near": {
+      "Q1": "C3:232",
+      "Q2": "C2:429",
+      "Q3": "C4:452",
+      "Q4": "C10:82"
+    }
+  },
+  "tours": [
+    {
+      "id": "overview",
+      "title": "How Agent Hub works",
+      "steps": [
+        {
+          "title": "One request",
+          "focus": [
+            "E1"
+          ],
+          "caption": "Follow an explorer job from the command line to the local server."
+        },
+        {
+          "title": "The file protocol",
+          "focus": [
+            "C1:146-156"
+          ],
+          "caption": "The CLI writes job parameters before marking the job queued. Without an explicit CLI the job uses auto routing."
+        },
+        {
+          "title": "Available workers",
+          "focus": [
+            "E2"
+          ],
+          "caption": "Project capacity and provider availability are separate checks."
+        },
+        {
+          "title": "Quota and load",
+          "focus": [
+            "C5:121-134"
+          ],
+          "caption": "The server prefers candidates with enough quota. A separate policy handles busy CLIs."
+        },
+        {
+          "title": "A second chance",
+          "focus": [
+            "E3"
+          ],
+          "caption": "Compare a successful run with a job that returns to the queue."
+        },
+        {
+          "title": "When to retry",
+          "focus": [
+            "C6:187-193"
+          ],
+          "caption": "An automatically routed job can switch providers on its first turn."
+        },
+        {
+          "title": "Same job, new worker",
+          "focus": [
+            "C7:225-234"
+          ],
+          "caption": "Logs move into history. The next worker starts without the previous session."
+        },
+        {
+          "title": "Check the result",
+          "focus": [
+            "C8:671-684"
+          ],
+          "caption": "The test expects agy to succeed and the first attempt to remain in history."
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Four review findings",
+      "steps": [
+        {
+          "title": "P1 · Cancellation",
+          "focus": [
+            "Q1"
+          ],
+          "caption": "In the original isolated check, cmd_cancel printed cancelled before the stubbed start_job ran."
+        },
+        {
+          "title": "The launch boundary",
+          "focus": [
+            "C2:462-463"
+          ],
+          "caption": "The server removes the job from its list without checking its status on disk again."
+        },
+        {
+          "title": "P1 · Availability",
+          "focus": [
+            "Q2"
+          ],
+          "caption": "A file containing only an opening brace reproduced JSONDecodeError in the scheduler."
+        },
+        {
+          "title": "Failure after restart",
+          "focus": [
+            "C9:370-375"
+          ],
+          "caption": "Recovery reads running or interrupted records. A malformed queued job fails again in the scheduler."
+        },
+        {
+          "title": "P2 · Routing",
+          "focus": [
+            "Q3"
+          ],
+          "caption": "A stubbed route picker returned a queued job bound to Codex while capacity was full. The later outage scenario is inferred from code."
+        },
+        {
+          "title": "Order of operations",
+          "focus": [
+            "C4:440-455"
+          ],
+          "caption": "Compare the auto guard with the write and the subsequent continue."
+        },
+        {
+          "title": "P2 · Reproducibility",
+          "focus": [
+            "Q4"
+          ],
+          "caption": "The original run had 64 passes, 4 skips and 5 failures. Four passed outside the sandbox. One also required an environment variable."
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "E2": {
+      "x": 1855,
+      "y": 0
+    },
+    "E3": {
+      "x": 3593,
+      "y": 0
+    },
+    "Q1": {
+      "x": 1050,
+      "y": 1640
+    },
+    "Q2": {
+      "x": 1050,
+      "y": 1150
+    },
+    "Q3": {
+      "x": 3023,
+      "y": 802
+    },
+    "Q4": {
+      "x": 3023,
+      "y": 1810
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" width="360" height="120">
+  <rect x="1" y="1" width="358" height="118" rx="10" fill="#f6f8fa" stroke="#8c959f"/>
+  <text x="20" y="40" font-family="Menlo, monospace" font-size="15" fill="#24292f">float: 0.1 + 0.2 = 0.30000000000000004</text>
+  <text x="20" y="80" font-family="Menlo, monospace" font-size="15" fill="#1a7f37">Decimal: 0.10 + 0.20 = 0.30</text>
+</svg>

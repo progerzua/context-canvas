@@ -1,0 +1,27 @@
+{
+  "format": "canvas-review/1",
+  "id": "shop-validation",
+  "title": "Shop · перевірки введення",
+  "storageKey": "shop-validation-canvas",
+  "sources": { "shop": { "repo": "../fixture/repo", "base": "v1", "head": "v2" } },
+  "authors": { "reviewer2": { "name": "Рев’юер", "color": "#0969da" } },
+  "groups": {
+    "validation": { "title": "Перевірки", "place": "left" },
+    "notes": "Нотатки"
+  },
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "shop/cart.py", "group": "validation",
+      "lines": [{ "from": 9, "to": 12, "label": "add()", "anchor": { "symbol": "Cart.add" } }],
+      "refs": [["C2:21-22", "та сама перевірка для знижки"]] },
+    { "id": "C2", "kind": "code", "path": "shop/pricing.py", "group": "validation", "lines": [{ "from": 20, "to": 23, "label": "discount()" }] },
+    { "id": "E1", "kind": "explain", "title": "Нотатки", "group": "notes", "width": "wide", "file": "notes.md" },
+    { "id": "Q1", "kind": "comment", "author": "reviewer2", "label": "Межі знижки",
+      "html": "<p>Чи 100% знижки — це валідний випадок?</p>", "refs": [["C2:21", "межа"]] }
+  ],
+  "tours": [
+    { "id": "checks", "title": "Перевірки", "steps": [
+      { "focus": ["C1:10-11"], "caption": "Кількість має бути додатною." },
+      { "focus": ["C2:21-22", "Q1"], "caption": "Знижка 0–100%, і питання рев’юера про межу.", "note": "Прив'язку питання до рядка обрали ми." }
+    ]}
+  ]
+}
