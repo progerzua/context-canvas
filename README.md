@@ -110,7 +110,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 
 | Feature | Why it matters |
 | :--- | :--- |
-| **Live Authoring API** | Let agents add Git excerpts and linked explanations to an open project. |
+| **Live Authoring API** | Agents will add code from specific Git commits and link explanations to exact lines through the local server. Updates will appear in the Workspace without a reload. |
 | **Source snapshots** | Keep the reviewed file and its origin available after a rebase or lost checkout. |
 | **Versioned edits and batches** | Preview changes together, catch conflicts and restore earlier versions. |
 | **Source and diff views** | Check deletions and surrounding code for changes the review missed. |
