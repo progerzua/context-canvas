@@ -1,6 +1,7 @@
 // Gesture & interaction mode controller: owns pane-local mode ("pan" | "copy" | "pin") and drag preview.
 // Hotkeys apply strictly to the active (focused) pane; text inputs are protected from hotkeys;
 // copy mode intercepts only selections inside this pane's world.
+import { wheelGesture, wheelMode } from "./pure/wheel.js";
 import type { Pos, View } from "./pure/types.js";
 
 export type Mode = "pan" | "copy" | "pin";
@@ -182,6 +183,50 @@ export function createGestures(opts: GesturesOptions): GesturesController {
     onDragEnd?.(id, false);
   };
 
+  const pref = "context-canvas:wheel-mode";
+  const classify = wheelGesture();
+  const picker = document.createElement("select");
+  picker.className = "wheel-mode";
+  picker.setAttribute("aria-label", "Навігація · Auto / Trackpad / Mouse");
+  picker.title = "Auto — автоматично. Trackpad — рух двома пальцями, масштаб щипком або Ctrl + прокрутка. Mouse — масштаб коліщатком.";
+  for (const name of ["Auto", "Trackpad", "Mouse"]) picker.add(new Option(name, name.toLowerCase()));
+  try { picker.value = wheelMode(localStorage.getItem(pref)); } catch {}
+  const group = document.createElement("span");
+  group.className = "seg wheel-buttons";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Навігація");
+  group.title = picker.title;
+  const buttons = Array.from(picker.options, option => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = option.text;
+    button.value = option.value;
+    button.addEventListener("click", () => choose(option.value), { signal });
+    group.append(button);
+    return button;
+  });
+  const sync = (value: unknown) => {
+    picker.value = wheelMode(value);
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button.value === picker.value));
+  };
+  function choose(value: string): void {
+    try { localStorage.setItem(pref, value); } catch {}
+    window.dispatchEvent(new CustomEvent(pref, { detail: value }));
+  }
+  sync(picker.value);
+  picker.addEventListener("change", () => {
+    choose(picker.value);
+    root.focus({ preventScroll: true });
+  }, { signal });
+  window.addEventListener(pref, e => sync((e as CustomEvent).detail), { signal });
+  window.addEventListener("storage", e => {
+    if (e.key === pref || e.key === null) sync(e.newValue);
+  }, { signal });
+  const toolbar = root.querySelector('[data-role="toolbar"]');
+  if (root.closest(".tile-host")) root.append(picker);
+  else toolbar?.querySelector('[data-role="zoom"]')?.after(picker, group);
+  signal.addEventListener("abort", () => { picker.remove(); group.remove(); }, { once: true });
+
   viewport.addEventListener(
     "wheel",
     e => {
@@ -192,7 +237,12 @@ export function createGestures(opts: GesturesOptions): GesturesController {
       onTouched();
       onStopAnim();
       onCloseMenu();
-      onZoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? viewport.clientHeight : 1;
+      if (classify(wheelMode(picker.value), e) === "pan") {
+        onPanBy(-e.deltaX * unit, -e.deltaY * unit);
+      } else {
+        onZoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)));
+      }
     },
     { passive: false, signal },
   );

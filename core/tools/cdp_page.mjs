@@ -107,6 +107,39 @@ try {
   await sleep(100);
   R.check("the wheel zooms in", (await ev("view.s")) > s0);
 
+  const chooseWheel = mode => ev(`(() => {
+    const select = document.querySelector(".wheel-mode");
+    select.value = ${JSON.stringify(mode)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return select.value;
+  })()`);
+  const scroll = async (deltaX, deltaY, modifiers = 0) => {
+    await send("Input.dispatchMouseEvent", { type: "mouseWheel", x: 800, y: 500, deltaX, deltaY, modifiers });
+    await sleep(120);
+    return ev("({...view})");
+  };
+  await sleep(180);
+  const start = await ev("({...view})");
+  const swipe = await scroll(13, 21);
+  R.check("auto pans both axes without zoom", swipe.s === start.s && swipe.x < start.x && swipe.y < start.y);
+  R.check("the Trackpad button selects the manual mode", await ev(`(() => {
+    const button = document.querySelector('.wheel-buttons button[value="trackpad"]');
+    button.click();
+    return button.getAttribute("aria-pressed") === "true";
+  })()`));
+  const fast = await scroll(0, -300);
+  R.check("trackpad pans even a coarse vertical scroll", fast.s === swipe.s && fast.y > swipe.y);
+  const pinch = await scroll(0, -12, 2);
+  R.check("ctrl-wheel zooms in trackpad mode", pinch.s > fast.s);
+  await chooseWheel("mouse");
+  const fine = await scroll(0, -8);
+  R.check("mouse zooms even a fine scroll", fine.s > pinch.s);
+  await send("Page.reload");
+  await sleep(200);
+  await settled(ev);
+  R.check("wheel preference survives reload", await ev("document.querySelector('.wheel-mode')?.value === 'mouse'"));
+  await chooseWheel("auto");
+
   // 6. Themes: #theme=dark and #theme=light change the canvas colour.
   // A hash change alone does not reload the page, so go through about:blank and wait for it to settle.
   const bg = async t => {

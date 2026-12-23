@@ -4,7 +4,25 @@
 
 A project collects more than source files. Keep the experiment, the explanation, the review question and the exact lines behind a decision together. Follow the links when you want to check a claim, then come back to where you were reading.
 
-[**Live Demo**](https://progerzua.github.io/context-canvas/) · [Quick start](#quick-start) · [Roadmap](#roadmap) · [Agent guide](docs/AGENT_GUIDE.md)
+[**Live Demo**](https://progerzua.github.io/context-canvas/) · [Quick start](#quick-start) · [Roadmap](#roadmap) · [Start with your AI agent](#start-with-your-ai-agent)
+
+## Start with your AI agent
+
+Copy this prompt into Codex, Claude Code or another coding agent in your project. Replace the first line with your pull request URL or the base and head revisions.
+
+```text
+Review <PR URL or base and head commits> using Context Canvas.
+Read https://github.com/progerzua/context-canvas/blob/main/docs/STATIC_REVIEW_GUIDE.md
+Use a separate local copy of https://github.com/progerzua/context-canvas
+and follow its Quick start. Keep my checkout unchanged.
+Explain the key change with a diagram. Connect each finding to exact
+source lines and relevant tests. Distinguish what you ran from what you
+inferred. Add a short guided tour and check the full diff for omissions.
+Validate and build one offline HTML file. Tell me where to open it,
+what you verified and what remains uncertain. Do not publish it.
+```
+
+For a standalone review the agent writes [review.json](docs/FORMAT.md) and runs the [static builder](docs/STATIC_REVIEW_GUIDE.md). For a running Workspace, use the [agent CLI guide](docs/AGENT_GUIDE.md).
 
 ## Explore [Agent Hub](https://github.com/Valenookua/agent-hub) by Valentyn Vaityshyn
 
@@ -54,11 +72,15 @@ After sign-in open `/workspace` on the same host and port. Select Agent Hub → 
 
 **Share deliberately.** Build only trusted descriptions and HTML. A standalone page embeds source excerpts and annotations. Check the entire file before sharing. Keep server credentials, private projects and generated model files out of public folders.
 
-## Ask an agent
+## Mouse and trackpad
 
-> Read [the static guide](docs/STATIC_REVIEW_GUIDE.md). Review the change against the intended base. Explain the behavior with a diagram, link each finding to exact lines and separate test results from hypotheses. Build a standalone page and report which changes you did not cover.
+Choose **Auto**, **Trackpad** or **Mouse** next to the zoom percentage, or at the bottom right of a Workspace map. The browser remembers your choice when local storage is available.
 
-For an existing server project use [the agent guide](docs/AGENT_GUIDE.md). For the file schema see [FORMAT.md](docs/FORMAT.md).
+- **Auto** estimates the device from the first event of each scroll gesture. Choose a manual mode if your device behaves differently.
+- **Trackpad** pans with two fingers. Pinch or hold Ctrl while scrolling to zoom at the pointer.
+- **Mouse** zooms with the wheel. Drag the background to pan.
+
+Rebuild older standalone HTML files to get the new controls.
 
 ## Roadmap
 
