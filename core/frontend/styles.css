@@ -332,6 +332,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .canvas-root .ln.del { background: var(--removed-bg); }
 .canvas-root .ln.del::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--removed-bar); }
 .canvas-root .ln.hl { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--hlc) 15%, transparent); }
+/* A Diff row in focus keeps its change colour: the focus is an author bar beside the change bar and an author tint on
+   the line numbers, never a wash over the green or red. A context row has no change colour and keeps the wash too. */
+.canvas-root .ln.diff-ln.hl { box-shadow: inset 7px 0 0 var(--hlc); }
+.canvas-root .ln.diff-ln.hl.ctx { box-shadow: inset 7px 0 0 var(--hlc), inset 0 0 0 9999px color-mix(in srgb, var(--hlc) 15%, transparent); }
+.canvas-root .ln.diff-ln.hl .no-b, .canvas-root .ln.diff-ln.hl .no-h { background: color-mix(in srgb, var(--hlc) 22%, transparent); }
 .canvas-root .ln .tags { padding: 0 10px 0 12px; display: flex; gap: 3px; align-items: center; }
 .canvas-root .tag::before { content: attr(data-t); }
 .canvas-root .tag { font: 700 10.5px/16px ui-monospace, Menlo, monospace; color: #fff; padding: 0 5px; border-radius: 4px; background: var(--c); }
