@@ -11,10 +11,11 @@
 //   linksOf(index, gid, context) → LinkLists
 //   resolveLink(index, linkId, dir, context) → Resolution
 //   reducePeek(state, action, context) → PeekState;  parsePeekState(unknown) → PeekState | null
+import { rangeKey } from "./address.js";
 // ---------- the index ----------
 const rangeOf = (l) => (l.a !== undefined && l.b !== undefined ? { a: l.a, b: l.b } : null);
 /** The id of an edge: "<from>→<to>" or "<from>→<to>:<a>-<b>". */
-export const linkId = (from, to, range) => `${from}→${to}${range ? `:${range.a}-${range.b}` : ""}`;
+export const linkId = (from, to, range) => `${from}→${to}${range ? `:${rangeKey(range)}` : ""}`;
 /**
  * The links of a Project from what its authors wrote (PageData.links), once per catalog. blocks: every gid of
  * the Project, in its order (the order of backlinks, and how a missing end is told). The input is not changed.

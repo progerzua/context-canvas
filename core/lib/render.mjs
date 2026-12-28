@@ -5,22 +5,22 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve, extname, isAbsolute } from "node:path";
 import { stateScript, frontendScript, frontendStyles } from "./render-assets.mjs";
 export { stateScript, frontendScript, frontendStyles };
-import { parseRef } from "./describe.mjs";
+import { readReference, rangeLabel, replaceInlineMarks, toFocusEntry } from "../state/dist/address.js";
 import { normalizeProvenance } from "../state/dist/reading.js";
 
 const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The text shown on a link chip: "C1 · 8–9", "C1 · 8", "C1". */
 export function chipText(target) {
-  const r = parseRef(target);
+  const r = readReference(target);
   if (!r || r.a === undefined) return r ? r.block : target;
-  return `${r.block} · ${r.a === r.b ? r.a : `${r.a}–${r.b}`}`;
+  return `${r.block} · ${rangeLabel(r)}`;
 }
 const refChip = target => `<span class="ref" data-ref="${escHtml(target)}">${escHtml(chipText(target))}</span>`;
 
 /** Expand [[C3:10-12|text]], [[C3]] and [[see:C3]] into the page's link markup. */
 export function expandLinks(html) {
-  return html.replace(/\[\[(see:)?([^\]|]+?)(?:\|([^\]]*))?\]\]/g, (_, see, target, text) => {
+  return replaceInlineMarks(html, (target, see, text) => {
     const t = target.trim();
     if (see) return `<i class="bid">${escHtml(t)}</i>`;
     return text !== undefined && text.trim() ? `${refChip(t)}${text.trim()}` : refChip(t);
@@ -185,7 +185,7 @@ export function pageData(model, opts = {}) {
     id: t.id, title: t.title,
     steps: t.steps.map(s => ({
       title: s.title, caption: s.caption, ...(s.note ? { note: s.note } : {}),
-      focus: s.focus.map(f => (f.a === undefined ? f.block : [f.block, f.a, f.b])),
+      focus: s.focus.map(toFocusEntry),
     })),
   }));
 

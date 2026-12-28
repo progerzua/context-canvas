@@ -15,6 +15,7 @@
 import type { CollectionRef, StepAddress } from "./collection.js";
 import type { BlockAddress, LineRange, ReadingSource } from "./reading.js";
 import type { ProvenanceIndex, ReadingView } from "./sequence.js";
+import { rangeKey } from "./address.js";
 
 // ---------- input: what the page data carries (PageData.links) ----------
 
@@ -208,7 +209,7 @@ const rangeOf = (l: LinkInput): LineRange | null => (l.a !== undefined && l.b !=
 
 /** The id of an edge: "<from>→<to>" or "<from>→<to>:<a>-<b>". */
 export const linkId = (from: string, to: string, range: LineRange | null): string =>
-  `${from}→${to}${range ? `:${range.a}-${range.b}` : ""}`;
+  `${from}→${to}${range ? `:${rangeKey(range)}` : ""}`;
 
 /**
  * The links of a Project from what its authors wrote (PageData.links), once per catalog. blocks: every gid of

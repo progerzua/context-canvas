@@ -9,6 +9,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadReview, normalize, parseRef } from "./describe.mjs";
+import { qualifyMarkup } from "../state/dist/address.js";
 import { resolveModel } from "./source.mjs";
 
 export const PROJECT_FORMAT = "canvas-project/1";
@@ -200,10 +201,7 @@ export async function projectPageData(model) {
   const { pageData, pageLinks } = await import("./render.mjs");
   const errors = [], warnings = [], blocks = [], authors = [];
   // A chip's label names its namespace too: in a project, "C1 · 8–9" could be read as the project's own C1.
-  const localize = (ns, html) => !ns || !html ? html : html
-    .replace(/(<span class="ref" data-ref=")([A-Z]\d+)((?::\d+(?:-\d+)?)?)(">)([A-Z]\d+)(?=[ <])/g, (_, a, id, r, b, label) => `${a}${ns}/${id}${r}${b}${ns}/${label}`)
-    .replace(/data-ref="([A-Z]\d+)((?::\d+(?:-\d+)?)?)"/g, (_, id, r) => `data-ref="${ns}/${id}${r}"`)
-    .replace(/class="bid">([A-Z]\d+)</g, (_, id) => `class="bid">${ns}/${id}<`);
+  const localize = (ns, html) => qualifyMarkup(html, ns);
   const parts = [["", model.own], ...Object.entries(model.namespaces).map(([ns, s]) => [ns, s.model])].filter(([, m]) => m);
   for (const [ns, m] of parts) {
     const p = pageData(m);

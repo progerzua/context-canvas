@@ -7,6 +7,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve, isAbsolute, extname } from "node:path";
 import { homedir } from "node:os";
+import { readReference, readFocus, scanMarks, checkFor } from "../state/dist/address.js";
 
 export const FORMAT = "canvas-review/1";
 export const MODEL = "canvas-model/1";
@@ -17,9 +18,8 @@ const KINDS = ["code", "text", "explain", "comment"];
 // Kinds whose content is lines (read from a file or given inline): they take line ranges and line links.
 export const LINE_KINDS = new Set(["code", "text"]);
 const PLACES = ["auto", "row", "column", "left", "right"];
-// "C3", "C3:10", "C3:10-12", and in a project also "shop-money/C3:10-12" (a block of another namespace).
-const REF_RE = /^(?:([a-z][a-z0-9_-]*)\/)?([A-Z]\d+)(?::(\d+)(?:-(\d+))?)?$/;
-const INLINE_RE = /\[\[(see:)?([^\]|]+?)(?:\|([^\]]*))?\]\]/g; // [[C3:10-12|text]], [[see:C3]]
+// Addresses ("C3", "C3:10", "C3:10-12", "shop-money/C3:10-12") and the marks that carry them are read by
+// core/state/address.ts, the one grammar of the core. This module adds the checks and the messages.
 
 // Fields each block kind accepts; anything else is reported, so a typo never passes silently.
 const COMMON = ["id", "kind", "group", "width", "refs"];
@@ -34,12 +34,7 @@ const TOP = ["$schema", "format", "id", "title", "storageKey", "sources", "autho
 
 /** Parse "C3", "C3:10", "C3:10-12" or "ns/C3:10-12" into { block, a, b } (plus ns for the last). Null when malformed. */
 export function parseRef(s) {
-  const m = typeof s === "string" && s.trim().match(REF_RE);
-  if (!m) return null;
-  const r = m[1] ? { block: `${m[1]}/${m[2]}`, ns: m[1] } : { block: m[2] };
-  if (m[3] === undefined) return r;
-  const a = +m[3], b = m[4] === undefined ? a : +m[4];
-  return { ...r, a, b };
+  return readReference(s);
 }
 
 const expandHome = p => (p.startsWith("~/") ? resolve(homedir(), p.slice(2)) : p);
@@ -319,7 +314,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
       const focus = [];
       s.focus.forEach((f, n) => {
         // "C3:10-20", "E1", or the prototype's ["C3", 10, 20]
-        const r = Array.isArray(f) ? (f.length === 3 && typeof f[0] === "string" && Number.isInteger(f[1]) && Number.isInteger(f[2]) ? { block: f[0], a: f[1], b: f[2] } : null) : parseRef(f);
+        const r = readFocus(f);
         if (!r) return err(`${w}.focus[${n}]`, `${JSON.stringify(f)} is not "E1" or "C3:10-20"`);
         if (r.a !== undefined && r.b < r.a) return err(`${w}.focus[${n}]`, `range ends before it starts`);
         focus.push({ ...r, via: `${w}.focus[${n}]` });
@@ -397,7 +392,8 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     const k = kindOf(r);
     if (k === undefined) return err(via, `"${r.block}" names another namespace; that is only valid inside a project`);
     if (!k) return err(via, `${missing} ${r.block}`);
-    if (r.a !== undefined && !LINE_KINDS.has(k)) err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
+    const ref = r.a === undefined ? { kind: "whole", block: r.block } : { kind: "lines", block: r.block, a: r.a, b: r.b };
+    if (checkFor(ref, LINE_KINDS.has(k) ? "lines" : "none") === "no-lines") err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
   };
   for (const l of links) check(l, l.via, "points at missing block");
   for (const t of tours) for (const s of t.steps) for (const f of s.focus) check(f, f.via, "missing block");
@@ -410,26 +406,29 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
 /** Find [[C3:10-12|text]] and [[see:C3]] marks in an HTML or Markdown body. */
 export function scanInline(text, where, err = () => {}) {
   const out = [];
-  for (const m of text.matchAll(INLINE_RE)) {
-    const t = parseRef(m[2]);
-    if (!t) { err(where, `"[[${m[0].slice(2, -2)}]]" is not a ref; write [[C3:10-12|text]] or [[see:C3]]`); continue; }
-    if (m[1] && t.a !== undefined) { err(where, `[[see:…]] names a whole block, without lines`); continue; }
-    if (t.a !== undefined && t.b < t.a) { err(where, `range ${m[2]} ends before it starts`); continue; }
+  const marks = scanMarks(text);
+  // Checked pass by pass (marks, then markup, then bid chips), so problems are reported in the order they always were.
+  for (const m of marks.filter(m => m.form === "inline" || m.form === "see")) {
+    const see = m.form === "see";
+    const t = readReference(m.text);
+    if (!t) { err(where, `"[[${see ? "see:" : ""}${m.text}${m.label !== undefined ? `|${m.label}` : ""}]]" is not a ref; write [[C3:10-12|text]] or [[see:C3]]`); continue; }
+    if (see && t.a !== undefined) { err(where, `[[see:…]] names a whole block, without lines`); continue; }
+    if (t.a !== undefined && t.b < t.a) { err(where, `range ${m.text} ends before it starts`); continue; }
     // label: the author's text after "|" ("" when none); origin: a see chip, or an inline link.
-    out.push({ at: m.index, ...t, ...(m[1] ? { chip: true } : {}), label: m[1] ? "" : (m[3] ?? "").trim(), origin: m[1] ? "see" : "inline", via: where });
+    out.push({ at: m.at, ...t, ...(see ? { chip: true } : {}), label: see ? "" : (m.label ?? "").trim(), origin: see ? "see" : "inline", via: where });
   }
   // Links written as page markup (as the prototype did): data-ref="C3:10-12" draws an arrow, and
   // <i class="bid">C3</i> is a chip. They are checked exactly like [[…]].
-  for (const m of text.matchAll(/data-ref="([^"]*)"/g)) {
-    const t = parseRef(m[1]);
-    if (!t) { err(where, `data-ref="${m[1]}" is not a ref; write "C3", "C3:10" or "C3:10-12"`); continue; }
-    if (t.a !== undefined && t.b < t.a) { err(where, `range ${m[1]} ends before it starts`); continue; }
-    out.push({ at: m.index, ...t, label: "", origin: "markup", via: where });
+  for (const m of marks.filter(m => m.form === "markup")) {
+    const t = readReference(m.text);
+    if (!t) { err(where, `data-ref="${m.text}" is not a ref; write "C3", "C3:10" or "C3:10-12"`); continue; }
+    if (t.a !== undefined && t.b < t.a) { err(where, `range ${m.text} ends before it starts`); continue; }
+    out.push({ at: m.at, ...t, label: "", origin: "markup", via: where });
   }
-  for (const m of text.matchAll(/class="bid">([^<]*)</g)) {
-    const t = parseRef(m[1]);
-    if (!t || t.a !== undefined) { err(where, `<i class="bid">${m[1]}</i> must name a block id`); continue; }
-    out.push({ at: m.index, ...t, chip: true, label: "", origin: "see", via: where });
+  for (const m of marks.filter(m => m.form === "bid")) {
+    const t = readReference(m.text);
+    if (!t || t.a !== undefined) { err(where, `<i class="bid">${m.text}</i> must name a block id`); continue; }
+    out.push({ at: m.at, ...t, chip: true, label: "", origin: "see", via: where });
   }
   // In the order they are written in the text, whichever way each was written.
   return out.sort((x, y) => x.at - y.at).map(({ at, ...l }) => l);
