@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { LINE_KINDS } from "./describe.mjs";
+import { formatWritten } from "../state/dist/address.js";
 
 export const MAX_CAPTION_SENTENCES = 3;
 
@@ -144,7 +145,7 @@ export function resolveModel(model, opts = {}) {
     for (let n = r.a; n <= r.b; n++) if (!shownSet[r.block].has(n)) miss.push(n);
     if (miss.length) {
       const have = t.segments.map(s => `${s.start}–${s.lines.at(-1)?.n ?? s.start}`).join(", ");
-      err(via, `${r.block}:${r.a}${r.b !== r.a ? "-" + r.b : ""} — ${miss.length > 1 ? `lines ${runs(miss)} are` : `line ${miss[0]} is`} not shown in ${r.block} (it shows ${have})`);
+      err(via, `${formatWritten(r)} — ${miss.length > 1 ? `lines ${runs(miss)} are` : `line ${miss[0]} is`} not shown in ${r.block} (it shows ${have})`);
     }
   };
   for (const l of model.links) lineErr(l.via, l);

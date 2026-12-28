@@ -118,6 +118,7 @@ const cases = [
   ["arrange: malformed near target", { arrange: { columns: [["C1"]], near: { Q1: "C1-2" } } }, /^arrange\.near\.Q1: "C1-2" is not/],
   // Review by Architect: a reversed near range was accepted.
   ["arrange: near range ends before it starts", { arrange: { columns: [["C1"]], near: { Q1: "C1:10-8" } } }, /^arrange\.near\.Q1: range C1:10-8 ends before it starts/],
+  ["arrange: near to lines of a block without lines", { arrange: { columns: [["Q1"]], near: { C1: "Q1:2" } } }, /^arrange\.near\.C1: Q1 is not a code or text block, so it has no lines/],
   ["arrange: unknown block in a row", { arrange: { rows: [["Z9"]] } }, /^arrange\.rows\[0\]\[0\]: "Z9" is not a block/],
   ["arrange: unknown key", { arrange: { cols: [["C1"]] } }, /^arrange: unknown field "cols"/],
   ["two sources, none named", { sources: { a: { repo: "/r", head: "h" }, b: { repo: "/r", head: "h" } } }, /several sources are declared/],

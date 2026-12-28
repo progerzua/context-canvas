@@ -395,13 +395,14 @@ class LinkEl extends HostEl {
 test("text links and see chips get the edge id of the link model, read by the one address grammar", () => {
   const html = '<span class="ref" data-ref="C1:20-22">C1 · 20–22</span> <span class="ref" data-ref="C1:7">C1 · 7</span>' +
     ' <span class="ref" data-ref="ns/C3">ns/C3</span> <i class="bid">ns/C1</i> <span class="ref" data-ref="C1:0">x</span>' +
-    ' <span class="ref" data-ref="C1:9-3">x</span> <span class="ref" data-ref="nope">x</span>';
+    ' <span class="ref" data-ref="C1:9-3">x</span> <span class="ref" data-ref="nope">x</span>' +
+    ` <span class="ref" data-ref="C1:${"9".repeat(400)}">x</span>`;
   const container = new LinkEl("div", new LinkDoc());
   mountMaterial(container, address({ block: "Q1", range: null, expected: { namespace: "", sourceId: null, path: "", sha: null } }), {
     status: "ready", kind: "html", title: null, html,
   }, "full", () => {});
   const slot = only(container, (el) => has(el, "material-html"));
-  assert.deepEqual(slot.chips.map((c) => c.getAttribute("data-link")), ["Q1→C1:20-22", "Q1→C1:7-7", "Q1→ns/C3", "Q1→ns/C1", null, null, null]);
+  assert.deepEqual(slot.chips.map((c) => c.getAttribute("data-link")), ["Q1→C1:20-22", "Q1→C1:7-7", "Q1→ns/C3", "Q1→ns/C1", null, null, null, null]);
   for (const c of slot.chips.slice(0, 4)) {
     assert.equal(c.getAttribute("role"), "button");
     assert.equal(c.getAttribute("tabindex"), "0");

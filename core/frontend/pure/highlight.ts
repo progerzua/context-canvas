@@ -1,7 +1,7 @@
 // Pure syntax highlighting (Python, Markdown, literal text), HTML escaping, and link extraction from
 // block HTML. No DOM, no globals; tested directly in Node.
 import type { BlockData, TargetRef } from "./types.js";
-import { GID_SRC } from "../../state/dist/address.js";
+import { markupRefs, readExactReference } from "../../state/dist/address.js";
 
 const KW = new Set(
   "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(
@@ -81,11 +81,11 @@ export function highlight(src: string, lang: string): string[] {
   return lines.map(l => l.join(""));
 }
 
-// The address grammar is core/state/address.ts; these only find it inside a page's data-ref attributes.
-const LINE_REF_RE = new RegExp(`data-ref="((${GID_SRC}):(\\d+)(?:-(\\d+))?)"`, "g");
-const WHOLE_REF_RE = new RegExp(`data-ref="(${GID_SRC})"`, "g");
-
-/** Extract all outgoing data-ref links from block HTML (comments, explanations, code crefs). */
+/**
+ * The arrows of page data without links (the legacy reading): every data-ref of a block's markup that is exactly an
+ * address (core/state/address.ts), in the order the page always drew them: the line targets of a block, then its
+ * whole-block targets, each in the order of the markup. ref: the data-ref as written.
+ */
 export function parseTargets(
   blocks: readonly Pick<BlockData, "id" | "kind" | "html">[],
 ): TargetRef[] {
@@ -98,20 +98,14 @@ export function parseTargets(
         : b.kind === "code"
           ? "code"
           : "explain";
-    for (const m of b.html.matchAll(LINE_REF_RE)) {
-      const ref = m[1];
-      const block = m[2];
-      const aStr = m[3];
-      if (!ref || !block || !aStr) continue;
-      const a = +aStr;
-      const bNum = +(m[4] || aStr);
-      targets.push({ from: b.id, author, ref, block, a, b: bNum });
+    const wholes: TargetRef[] = [];
+    for (const { text } of markupRefs(b.html)) {
+      const w = readExactReference(text);
+      if (!w) continue;
+      if (w.a !== undefined && w.b !== undefined) targets.push({ from: b.id, author, ref: text, block: w.block, a: w.a, b: w.b });
+      else wholes.push({ from: b.id, author, ref: text, block: w.block, whole: true });
     }
-    for (const m of b.html.matchAll(WHOLE_REF_RE)) {
-      const ref = m[1];
-      if (!ref) continue;
-      targets.push({ from: b.id, author, ref, block: ref, whole: true });
-    }
+    targets.push(...wholes);
   }
   return targets;
 }

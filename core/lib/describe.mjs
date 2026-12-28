@@ -37,6 +37,10 @@ export function parseRef(s) {
   return readReference(s);
 }
 
+// The address model's view of a written address and of a block kind: one place where a side-aware kind will plug in.
+const asReference = r => (r.a === undefined ? { kind: "whole", block: r.block } : { kind: "lines", block: r.block, a: r.a, b: r.b });
+const lineModel = kind => (LINE_KINDS.has(kind) ? "lines" : "none");
+
 const expandHome = p => (p.startsWith("~/") ? resolve(homedir(), p.slice(2)) : p);
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -375,7 +379,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
           if (t.a !== undefined && t.b < t.a) { err(w, `range ${target} ends before it starts`); continue; }
           if (!seen.has(t.block)) { err(w, `points at missing block ${t.block}`); continue; }
           if (!inColumn.has(t.block)) { err(w, `${t.block} is not in arrange.columns; near puts a block beside a column`); continue; }
-          if (t.a !== undefined && !LINE_KINDS.has(blocks[seen.get(t.block)].kind)) { err(w, `${t.block} is not a code or text block, so it has no lines`); continue; }
+          if (checkFor(asReference(t), lineModel(blocks[seen.get(t.block)].kind)) === "no-lines") { err(w, `${t.block} is not a code or text block, so it has no lines`); continue; }
           placedAt.set(id, w);
           near.push({ id, ...t, via: w });
         }
@@ -392,8 +396,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     const k = kindOf(r);
     if (k === undefined) return err(via, `"${r.block}" names another namespace; that is only valid inside a project`);
     if (!k) return err(via, `${missing} ${r.block}`);
-    const ref = r.a === undefined ? { kind: "whole", block: r.block } : { kind: "lines", block: r.block, a: r.a, b: r.b };
-    if (checkFor(ref, LINE_KINDS.has(k) ? "lines" : "none") === "no-lines") err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
+    if (checkFor(asReference(r), lineModel(k)) === "no-lines") err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
   };
   for (const l of links) check(l, l.via, "points at missing block");
   for (const t of tours) for (const s of t.steps) for (const f of s.focus) check(f, f.via, "missing block");

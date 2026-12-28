@@ -11,7 +11,7 @@
 // The host handles chip and list navigation.
 import type { LinkItem, LinkLists } from "../../state/dist/links.js";
 import { linkId } from "../../state/dist/links.js";
-import { readReference } from "../../state/dist/address.js";
+import { rangeLabel, readReference } from "../../state/dist/address.js";
 import type { BlockAddress, LineRange } from "../../state/dist/reading.js";
 import type { MaterialMode, MaterialNavigate, MaterialPayload, MountMaterial } from "./material.js";
 
@@ -55,8 +55,7 @@ const END_STATUS: Record<LinkItem["status"], string> = {
 };
 
 function rangeText(lines: LineRange | null): string {
-  if (!lines) return "";
-  return lines.a === lines.b ? String(lines.a) : `${lines.a}–${lines.b}`;
+  return lines ? rangeLabel(lines) : "";
 }
 
 function linkButton(doc: MaterialHost["ownerDocument"], item: LinkItem): MaterialHost {
@@ -119,7 +118,7 @@ function refOf(raw: string): { to: string; range: LineRange | null } | null {
   const w = readReference(raw);
   if (!w) return null;
   if (w.a === undefined || w.b === undefined) return { to: w.block, range: null };
-  if (w.a < 1 || w.b < w.a) return null;
+  if (!Number.isInteger(w.a) || !Number.isInteger(w.b) || w.a < 1 || w.b < w.a) return null;
   return { to: w.block, range: { a: w.a, b: w.b } };
 }
 

@@ -3,6 +3,7 @@
 import { english } from "./static-ui.js";
 import { clampPopupPos, toLocalPoint } from "./pure/geometry.js";
 import { linesIn, refAnchor } from "./line-locator.js";
+import { rangeLabel } from "../state/dist/address.js";
 import type { ArrowEnd, ArrowSide, BlockData, LineBox, Pos, TargetRef, View } from "./pure/types.js";
 import { endBounds, endLabel, endOf } from "./pure/wires.js";
 
@@ -84,7 +85,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     const ends: ArrowSide[] = (["comment", "code"] as const).slice().sort((a, b) => dist[b] - dist[a]);
     const other = otherPane();
     const label = (side: ArrowSide): string => endLabel(t, side, fromBlock.kind, english);
-    let html = `<div class="am-h">${t.from} → ${t.block}${t.whole ? "" : " · " + (t.a === t.b ? t.a : `${t.a}–${t.b}`)} · ${english ? "arrow length" : "довжина стрілки"} ${fmtPx(dist.comment + dist.code)}</div>`;
+    let html = `<div class="am-h">${t.from} → ${t.block}${t.whole ? "" : " · " + rangeLabel(t)} · ${english ? "arrow length" : "довжина стрілки"} ${fmtPx(dist.comment + dist.code)}</div>`;
     html += ends.map(e => `<button type="button" data-go="${e}">↦ ${english ? "Go to" : "До:"} ${label(e)}<span class="k">${fmtPx(dist[e])}</span></button>`).join("");
     if (other) {
       html +=

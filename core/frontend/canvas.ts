@@ -18,7 +18,7 @@ import {
 import { createCamera } from "./camera.js";
 import { createGestures } from "./gestures.js";
 import { createMeasurer, relTop } from "./measure.js";
-import { linesIn } from "./line-locator.js";
+import { lineRows, linesIn } from "./line-locator.js";
 import {
   meets,
   overlaps as pureOverlaps,
@@ -395,12 +395,12 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     if (best && byId[best.id]?.kind === "code") {
       let bestDy = Infinity;
       const blockEl = els[best.id]!;
-      for (const ln of blockEl.querySelectorAll<HTMLElement>(".ln")) {
-        const y = pos[best.id]!.y + relTop(ln, blockEl) + ln.offsetHeight / 2;
+      for (const { row, line: n } of lineRows(blockEl)) {
+        const y = pos[best.id]!.y + relTop(row, blockEl) + row.offsetHeight / 2;
         const dy = Math.abs(y - p.y);
         if (dy < bestDy) {
           bestDy = dy;
-          line = ln.dataset.line ?? null;
+          line = n;
         }
       }
     }

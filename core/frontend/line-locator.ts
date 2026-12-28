@@ -10,6 +10,11 @@ export function lineEl(block: HTMLElement | undefined, n: number): HTMLElement |
   return block?.querySelector<HTMLElement>(`[data-line="${n}"]`) ?? null;
 }
 
+/** Every line row (.ln) of a block, in document order, with its line number as written (data-line). */
+export function lineRows(block: HTMLElement): { row: HTMLElement; line: string | null }[] {
+  return [...block.querySelectorAll<HTMLElement>(".ln")].map(row => ({ row, line: row.dataset.line ?? null }));
+}
+
 /** The line rows (.ln) of a block whose number is in a..b, in document order. */
 export function linesIn(block: HTMLElement, a: number, b: number): HTMLElement[] {
   const out: HTMLElement[] = [];

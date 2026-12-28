@@ -15,7 +15,7 @@ const REVIEWS = ["examples/agent-hub", "examples/demo-a", "examples/demo-b", "ex
   "examples/links/ns", "examples/reading/ns", "core/test/fixtures/arrange-order", "core/test/fixtures/arrange-order-block",
   "core/test/fixtures/layout-wide"];
 const PROJECTS = ["examples/project-shop", "examples/project-layout", "examples/project-content", "examples/links/projects/p",
-  "examples/links/projects/q", "examples/reading/projects/p", "examples/reading/projects/q"];
+  "examples/links/projects/q", "examples/reading/projects/p", "examples/reading/projects/q", "examples/agent-hub-workspace/agent-hub"];
 
 const review = (dir) => {
   const r = buildReview(join(ROOT, dir, "review.json"));
@@ -59,6 +59,26 @@ test("edge writings keep their old arrows: spaced refs draw none, 10-10 and 010 
   assert.deepEqual(linked.targets.filter(t => t.from === "E1").map(t => t.ref), ["C1:1-2", "C1:4"]);
   assert.equal(linked.unlinkedChips, 0);
   assert.equal(linked.chiplessLinks, 3, "the spaced ref, and the markup in the code example and in inline code");
+});
+
+// The legacy reading as it was at 3ff88c7 (core/frontend/pure/highlight.ts), kept here as the oracle of the fallback.
+function legacyOracle(blocks) {
+  const LINE = /data-ref="(((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+):(\d+)(?:-(\d+))?)"/g, WHOLE = /data-ref="((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+)"/g;
+  const out = [];
+  for (const b of blocks) {
+    if (!b.html) continue;
+    const author = typeof b.author === "string" ? b.author : b.kind === "code" ? "code" : "explain";
+    for (const m of b.html.matchAll(LINE)) out.push({ from: b.id, author, ref: m[1], block: m[2], a: +m[3], b: +(m[4] || m[3]) });
+    for (const m of b.html.matchAll(WHOLE)) out.push({ from: b.id, author, ref: m[1], block: m[1], whole: true });
+  }
+  return out;
+}
+
+test("the legacy reading (no links) is the one of 3ff88c7 on every page, the edge writings included", async () => {
+  const pages = [...[...REVIEWS, "core/test/fixtures/address-edge"].map(review), ...await Promise.all(PROJECTS.map(project))];
+  for (const data of pages) assert.deepEqual(parseTargets(data.blocks), legacyOracle(data.blocks), data.review.id);
+  const odd = [{ id: "Q1", kind: "comment", author: "r", html: '<b data-ref="C1:9-3"></b><b data-ref=" C1"></b><b data-ref="ns/C2:01"></b><b data-ref="C3"></b><b data-ref="c4"></b>' }];
+  assert.deepEqual(parseTargets(odd), legacyOracle(odd));
 });
 
 test("page data without links (older pages) reads the arrows from the chips", () => {

@@ -9,7 +9,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadReview, normalize, parseRef } from "./describe.mjs";
-import { qualifyMarkup } from "../state/dist/address.js";
+import { formatWritten, qualifyMarkup } from "../state/dist/address.js";
 import { resolveModel } from "./source.mjs";
 
 export const PROJECT_FORMAT = "canvas-project/1";
@@ -159,7 +159,7 @@ export function resolveProject(model, opts = {}) {
     if (t?.unresolved) continue;
     const shown = new Set(t.segments.flatMap(s => s.lines.map(x => x.n)));
     const miss = []; for (let n = l.a; n <= l.b; n++) if (!shown.has(n)) miss.push(n);
-    if (miss.length) errors.push(`${l.via}: ${l.to}:${l.a}${l.b !== l.a ? "-" + l.b : ""} — line${miss.length > 1 ? "s" : ""} ${miss.join(", ")} not shown in ${l.to}`);
+    if (miss.length) errors.push(`${l.via}: ${formatWritten({ block: l.to, a: l.a, b: l.b })} — line${miss.length > 1 ? "s" : ""} ${miss.join(", ")} not shown in ${l.to}`);
   }
   return errors;
 }

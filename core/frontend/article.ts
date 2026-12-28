@@ -16,6 +16,7 @@ import type { LinkIndex, LinkLists, PeekAction, PeekState, Resolution } from "..
 import type { MaterialHandle, MaterialPayload, MountMaterial } from "./pure/material.js";
 import { Restore, SCROLL_KEYS, visibleAnchor } from "./pure/reading-anchor.js";
 import type { ItemBox } from "./pure/reading-anchor.js";
+import { rangeLabel } from "../state/dist/address.js";
 
 export interface ArticleHost {
   mountMaterial: MountMaterial;
@@ -65,7 +66,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: st
   if (text !== undefined) e.textContent = text;
   return e;
 };
-const lines = (t: ReadingTarget) => (t.range ? (t.range.a === t.range.b ? `${t.range.a}` : `${t.range.a}–${t.range.b}`) : "");
+const lines = (t: ReadingTarget) => (t.range ? rangeLabel(t.range) : "");
 
 /**
  * Mount an article into container (the panel the host gave; the article scrolls inside it). initial: the state the
@@ -417,7 +418,7 @@ export function mountArticle(container: HTMLElement, ref: CollectionRef, initial
       const where = cycleWhere(id, shown.cycle);
       fresh.append(h("p", "sq-peek-note", `Вже показано вище: ${where}`));
       if (resolution.ok && resolution.about) {
-        const span = resolution.about.a === resolution.about.b ? String(resolution.about.a) : `${resolution.about.a}–${resolution.about.b}`;
+        const span = rangeLabel(resolution.about);
         fresh.append(h("p", "sq-peek-about", `рядки ${span} цього блока`));
       }
       const again = h("div", "sq-peek-row");
@@ -439,7 +440,7 @@ export function mountArticle(container: HTMLElement, ref: CollectionRef, initial
     fresh.append(h("h3", "sq-peek-title", blockName ? `${resolution.target} · ${blockName}` : resolution.target));
     if (resolution.note) fresh.append(h("p", "sq-peek-note", resolution.note));
     if (resolution.about) {
-      const span = resolution.about.a === resolution.about.b ? String(resolution.about.a) : `${resolution.about.a}–${resolution.about.b}`;
+      const span = rangeLabel(resolution.about);
       fresh.append(h("p", "sq-peek-about", `рядки ${span} цього блока`));
     }
     const mat = h("div", "sq-material");
