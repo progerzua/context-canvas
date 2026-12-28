@@ -69,14 +69,14 @@ test("page data without links (older pages) reads the arrows from the chips", ()
   assert.deepEqual(targetsOf({ ...old, links: null }), parseTargets(data.blocks));
 });
 
-test("a page whose links disagree with its chips takes the chip's address and says so", () => {
+test("with links, the links decide: a chip no link names draws nothing, and is counted", () => {
   const blocks = [{ id: "Q1", kind: "comment", author: "r", html: '<span class="ref" data-ref="C1:2">x</span><span class="ref" data-ref="C2">y</span>' }];
   const links = [{ from: "Q1", to: "C1", a: 3, b: 3, label: "", origin: "inline" }, { from: "Q1", to: "C2", label: "", origin: "inline" }];
   const r = targetsFromLinks(blocks, links);
-  assert.deepEqual(r.targets, [
-    { from: "Q1", author: "r", ref: "C1:2", block: "C1", a: 2, b: 2 },
-    { from: "Q1", author: "r", ref: "C2", block: "C2", whole: true },
-  ]);
-  assert.equal(r.unlinkedChips, 1);
-  assert.equal(r.chiplessLinks, 1);
+  assert.deepEqual(r.targets, [{ from: "Q1", author: "r", ref: "C2", block: "C2", whole: true }]);
+  assert.equal(r.unlinkedChips, 1, "C1:2 has a chip but no link");
+  assert.equal(r.chiplessLinks, 1, "C1:3 has a link but no chip");
+  // An empty links list is page data with links, all of them gone: no arrows, not the legacy reading of the chips.
+  assert.deepEqual(targetsOf({ blocks, links: [] }), []);
+  assert.equal(parseTargets(blocks).length, 2);
 });

@@ -2,7 +2,8 @@
 //
 // An arrow is a link (PageData.links, read once by the build through core/state/address.ts) that has a chip to start
 // from: a data-ref attribute in its block's markup. The link gives the address; the chip gives the anchor. A link with
-// no chip draws nothing (a data-ref inside a Markdown code example is escaped text, not a chip), as it always was.
+// no chip draws nothing (a data-ref inside a Markdown code example is escaped text, not a chip), and so does a chip
+// that no link names: when the page data has links, they are the only source of arrows.
 //
 // Page data built before links were carried has no "links": then the address is read from the chip itself
 // (parseTargets, the legacy reading), so old pages still draw every arrow they drew.
@@ -20,7 +21,7 @@ const authorOf = (b: Block): string =>
 
 export interface LinkedTargets {
   targets: TargetRef[];
-  /** Chips whose address no link of the block has: their address was read from the chip (0 on a page the build made). */
+  /** Chips whose address no link of the block has: they draw no arrow (0 on a page the build made). */
   unlinkedChips: number;
   /** Links (see chips aside) with no chip to start from: they draw no arrow. */
   chiplessLinks: number;
@@ -54,11 +55,10 @@ export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkI
       const w = readExactReference(chip.text);
       if (!w) continue;
       const link = open.get(b.id)?.get(formatWritten(w))?.shift();
-      if (link) chiplessLinks--;
-      else unlinkedChips++;
-      const at = link ? { block: link.to, a: link.a, b: link.b } : w;
-      if (at.a !== undefined && at.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, block: at.block, a: at.a, b: at.b });
-      else wholes.push({ from: b.id, author, ref: chip.text, block: at.block, whole: true });
+      if (!link) { unlinkedChips++; continue; }
+      chiplessLinks--;
+      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, block: link.to, a: link.a, b: link.b });
+      else wholes.push({ from: b.id, author, ref: chip.text, block: link.to, whole: true });
     }
     targets.push(...lines, ...wholes);
   }
