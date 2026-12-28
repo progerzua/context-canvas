@@ -71,3 +71,16 @@ export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkI
 export function targetsOf(data: { blocks: readonly Block[]; links?: unknown }): TargetRef[] {
   return Array.isArray(data.links) ? targetsFromLinks(data.blocks, data.links as LinkInput[]).targets : parseTargets(data.blocks);
 }
+
+/**
+ * The tag an arrow leaves on its first target line. data-ref is its chip's text as written, like the chip itself: a
+ * click on the tag finds the arrow it belongs to, even when two chips write one address ("C1:2-2", "C1:2").
+ */
+export function tagMarkup(t: TargetRef): string {
+  return `<span class="tag" data-t="${t.from}" data-ref="${t.ref}" style="--c:var(--au-${t.author})"></span>`;
+}
+
+/** The arrow of a chip or of a tag: its source block and its chip's data-ref as written. */
+export function targetAt<T extends Pick<TargetRef, "from" | "ref">>(targets: readonly T[], from: string | undefined, ref: string | undefined): T | undefined {
+  return targets.find(t => t.from === from && t.ref === ref);
+}

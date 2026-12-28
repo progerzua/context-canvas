@@ -4,6 +4,7 @@ import { english, initEnglishControls } from "./static-ui.js";
 import { escHtml, highlight } from "./pure/highlight.js";
 import { scopeSvgIds } from "./pure/svg.js";
 import { linesIn, refChips, tagsFor } from "./line-locator.js";
+import { tagMarkup } from "./pure/targets.js";
 import type { BlockData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
 
 export interface CanvasDomRefs {
@@ -257,7 +258,7 @@ export function mountBlocks(
           const style = hits.length && hits[0] ? ` style="--hlc:var(--au-${hits[0].author})"` : "";
           const tags = hits
             .filter(t => !t.whole && t.a === l.n)
-            .map(t => `<span class="tag" data-t="${t.from}" data-ref="${t.key}" style="--c:var(--au-${t.author})"></span>`)
+            .map(tagMarkup)
             .join("");
           body += `<div class="${cls}"${style} data-line="${l.n}"><span class="no" data-n="${l.n}"></span><span class="mk" data-m="${l.added ? "+" : ""}"></span><span class="code">${hl[i] || ""}</span><span class="tags">${tags}</span></div>`;
         });

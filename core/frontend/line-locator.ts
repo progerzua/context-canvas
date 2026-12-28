@@ -7,7 +7,8 @@
 //
 // A chip's data-ref stays as its author wrote it ("C3:10-10", " C3:10"). A target carries both: that text, which is
 // the identity of its own chip (where its arrow starts, where the way back lands), and the canonical address
-// ("C3:10"), by which tags and every chip naming the same address are matched.
+// ("C3:10"). A line tag carries its chip's text too (a click on it finds its own arrow); tags and every chip naming
+// the same address are matched by that address.
 import { formatWritten, readReference } from "../state/dist/address.js";
 
 /** The canonical address a data-ref names ("C3:10-10" and " C3:10" → "C3:10"), or null when it names none. */

@@ -2,7 +2,8 @@
 // Positioned strictly inside the pane's own root container using local coordinates.
 import { english } from "./static-ui.js";
 import { clampPopupPos, toLocalPoint } from "./pure/geometry.js";
-import { linesIn, refAnchor, sameRef } from "./line-locator.js";
+import { linesIn, refAnchor } from "./line-locator.js";
+import { targetAt } from "./pure/targets.js";
 import { rangeLabel } from "../state/dist/address.js";
 import type { ArrowEnd, ArrowSide, BlockData, LineBox, Pos, TargetRef, View } from "./pure/types.js";
 import { endBounds, endLabel, endOf } from "./pure/wires.js";
@@ -125,7 +126,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     const tag = el.closest<HTMLElement>(".tag");
     if (tag) {
       open(
-        targets.find(t => t.from === tag.dataset.t && sameRef(t.key, tag.dataset.ref)),
+        targetAt(targets, tag.dataset.t, tag.dataset.ref),
         "code",
         clientX,
         clientY,
@@ -138,7 +139,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
       if (!fromBlock) return;
       const from = fromBlock.dataset.block || fromBlock.id.slice(2);
       open(
-        targets.find(t => t.from === from && t.ref === ref.dataset.ref),
+        targetAt(targets, from, ref.dataset.ref),
         "comment",
         clientX,
         clientY,

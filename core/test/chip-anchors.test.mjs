@@ -14,7 +14,8 @@ const bundled = buildSync({
   stdin: {
     resolveDir: join(ROOT, "core/frontend"),
     contents: 'export { targetsOf } from "./pure/targets.ts"; export { createMeasurer } from "./measure.ts"; ' +
-      'export { buildWiresSvg, endOf } from "./pure/wires.ts"; export { refAnchor } from "./line-locator.ts";',
+      'export { buildWiresSvg, endOf } from "./pure/wires.ts"; export { refAnchor } from "./line-locator.ts"; ' +
+      'export { tagMarkup, targetAt } from "./pure/targets.ts";',
   },
 });
 const api = await import("data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].text).toString("base64"));
@@ -60,7 +61,10 @@ function wires(writings) {
   const ys = [...svg.matchAll(/data-side="comment" cx="\d+" cy="(\d+)"/g)].map(x => +x[1]);
   // The way back from each arrow (arrow end "comment" → its chip), as arrows.ts flashes it.
   const back = targets.map(t => chips.indexOf(api.refAnchor(els.E1, api.endOf(t, "comment").ref)));
-  return { refs, ys, back, keys: targets.map(t => t.key) };
+  // The tags on line 2 of C1, as render-dom writes them, and the way back from each: tag → its arrow → its chip.
+  const tags = targets.filter(t => !t.whole && t.a === 2).map(api.tagMarkup).map(h => ({ t: h.match(/data-t="([^"]*)"/)[1], ref: h.match(/data-ref="([^"]*)"/)[1] }));
+  const fromTags = tags.map(g => { const t = api.targetAt(targets, g.t, g.ref); return [targets.indexOf(t), chips.indexOf(api.refAnchor(els.E1, api.endOf(t, "comment").ref))]; });
+  return { refs, ys, back, fromTags, keys: targets.map(t => t.key) };
 }
 
 test("two writings of one address in different paragraphs: each arrow starts from and returns to its own chip", () => {
@@ -70,6 +74,7 @@ test("two writings of one address in different paragraphs: each arrow starts fro
     assert.deepEqual(w.keys, ["C1:2", "C1:2"], "one address");
     assert.deepEqual(w.ys, [40, 140], `${pair.join(" / ")}: two heights, as at 3ff88c7`);
     assert.deepEqual(w.back, [0, 1], `${pair.join(" / ")}: the way back lands on the arrow's own chip`);
+    assert.deepEqual(w.fromTags, [[0, 0], [1, 1]], `${pair.join(" / ")}: each tag on the target line opens its own arrow and chip`);
   }
 });
 
@@ -77,4 +82,5 @@ test("the same text twice shares the first chip, as it always did", () => {
   const w = wires(["C1:2", "C1:2"]);
   assert.deepEqual(w.ys, [40, 40]);
   assert.deepEqual(w.back, [0, 0]);
+  assert.deepEqual(w.fromTags, [[0, 0], [0, 0]]);
 });

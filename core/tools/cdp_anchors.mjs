@@ -1,5 +1,6 @@
 // Two writings of one address in one block ([[C1:2-2]] and [[C1:2]], fixtures/address-anchors): each arrow starts
-// from its own chip, and following an arrow back to its comment end lands on (flashes) that same chip.
+// from its own chip, and following an arrow back to its comment end, from the arrow or from its tag on the target line,
+// lands on (flashes) that same chip.
 //   node core/tools/cdp_anchors.mjs [out/index.html]   (default: builds core/test/fixtures/address-anchors)
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -49,6 +50,24 @@ try {
     const k = geo.starts.indexOf(s);
     R.check(`arrow ${s.ti} (chip ${k}, ${geo.refs[k]}): the way back flashes its own chip`, lit.length === 1 && lit[0] === k, JSON.stringify({ lit, own: k }));
     await A.key("Escape");
+  }
+  // The tags on C1 line 2 (one per arrow): a click on the k-th tag, then the comment end, flashes the k-th chip.
+  const nTags = await A.ev("document.querySelectorAll('#b-C1 .tag[data-t=\"E1\"]').length");
+  R.check("line 2 of C1 carries one tag per arrow", nTags === 2, String(nTags));
+  for (let k = 0; k < nTags; k++) {
+    await A.key("Escape");
+    await A.ev("fit(['E1', 'C1']); 1");
+    for (let i = 0, last = ""; i < 60; i++) { await sleep(60); const v = await A.ev("`${view.x},${view.y},${view.s}`"); if (v === last) break; last = v; }
+    await A.ev("document.querySelectorAll('#b-E1 .ref').forEach(c => c.classList.remove('flash')); 1");
+    const t = await A.ev(`(() => { const e = document.querySelectorAll('#b-C1 .tag[data-t="E1"]')[${k}], r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, ref: e.dataset.ref }; })()`);
+    await A.click(t.x, t.y);
+    const btn = await A.ev(`(() => { const b = [...document.querySelectorAll('#arrowmenu button')].find(b => /E1/.test(b.textContent)); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    R.check(`tag ${k} (${t.ref}): the menu offers the comment end`, !!btn);
+    if (!btn) continue;
+    await A.click(btn.x, btn.y);
+    let lit = [];
+    for (let i = 0; i < 80 && !lit.length; i++) { await sleep(50); lit = await A.ev("[...document.querySelectorAll('#b-E1 .ref')].map((c, i) => c.classList.contains('flash') ? i : -1).filter(i => i >= 0)"); }
+    R.check(`tag ${k} (${t.ref}): the way back flashes chip ${k}`, lit.length === 1 && lit[0] === k, JSON.stringify({ lit, own: k }));
   }
   R.check("no page exceptions", A.exceptions.length === 0, A.exceptions.join(" | "));
 } catch (e) { R.error(e); }
