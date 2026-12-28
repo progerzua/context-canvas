@@ -8,6 +8,8 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { LINE_KINDS } from "./describe.mjs";
 import { formatWritten } from "../state/dist/address.js";
+import { normalizeDiff } from "../state/dist/diff.js";
+import { readGitDiff } from "./diff-git.mjs";
 
 export const MAX_CAPTION_SENTENCES = 3;
 
@@ -127,6 +129,26 @@ export function resolveModel(model, opts = {}) {
     if (past) { delete b.segments; b.unresolved = past; continue; }
     if (b.origin && b.origin.type === "git") { b.origin.sha = model.sources[b.source].headSha; b.origin.baseSha = model.sources[b.source].baseSha; }  // confirmed by git
   }
+  // ── diff blocks from git: the change base..head of their pair, at the SHAs resolved above ──
+  for (const b of model.blocks) {
+    if (b.kind !== "diff" || !b.gitDiff || b.diff) continue;
+    const failure = sourceFail.get(b.source);
+    if (failure) { b.unresolved = { reason: "unavailable-address", message: failure }; continue; }
+    const s = model.sources[b.source];
+    if (!s || !s.headSha || !s.baseSha) continue;          // the source itself failed, already reported
+    let r;
+    try { r = readGitDiff({ repo: s.repo, baseSha: s.baseSha, headSha: s.headSha, paths: b.gitDiff.paths, context: b.gitDiff.context }); }
+    catch (e) { r = { error: `git diff failed: ${firstLine(e)}` }; }
+    const problems = r.error ? [{ where: "", message: r.error }] : normalizeDiff(r.pair, b.gitDiff.select).problems;
+    if (problems.length) {
+      if (partial) b.unresolved = { reason: "unavailable-address", message: `${b.at}: ${problems[0].message}` };
+      else for (const p of problems) err(p.where ? `${b.at}.${p.where}` : b.at, p.message);
+      continue;
+    }
+    b.diff = normalizeDiff(r.pair, b.gitDiff.select).model;
+    b.origin.sha = s.headSha; b.origin.baseSha = s.baseSha;   // confirmed by git
+  }
+
   if (errors.length) return { errors };                  // lines are unknown, so link checks would only echo these
 
   // ── links and tours: the lines they name must be shown in the target block ──
