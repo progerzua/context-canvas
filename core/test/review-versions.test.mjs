@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { loadReview, FORMAT, FORMAT_1_1, FORMATS } from "../lib/describe.mjs";
 import { buildReview } from "../lib/build.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PAIR = JSON.parse(readFileSync(join(ROOT, "core/test/fixtures/diff-pair/pair.review.json"), "utf8"));
+const PAIR = JSON.parse(readFileSync(join(ROOT, "core/test/fixtures/diff-pair/review.json"), "utf8"));
 const E = JSON.parse(readFileSync(join(ROOT, "core/test/fixtures/diff-pair/expected-models.json"), "utf8"));
 const D2 = PAIR.blocks.find(b => b.id === "D2");
 const load = raw => loadReview(raw, { baseDir: ROOT });

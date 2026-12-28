@@ -11,7 +11,7 @@ import { loadReview } from "../lib/describe.mjs";
 import { resolveModel } from "../lib/source.mjs";
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "diff-pair");
 const E = JSON.parse(readFileSync(join(DIR, "expected-models.json"), "utf8"));
-const PAIR = JSON.parse(readFileSync(join(DIR, "pair.review.json"), "utf8"));
+const PAIR = JSON.parse(readFileSync(join(DIR, "review.json"), "utf8"));
 const ref = s => { const p = parseReference(s); assert.ok(p.ok, s); return p.ref; };
 
 const D1 = indexRows("D1", "sides", rowsOfDiff(E.models.D1));

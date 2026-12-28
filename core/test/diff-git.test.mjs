@@ -12,7 +12,7 @@ import { normalizeDiff } from "../state/dist/diff.js";
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "diff-pair");
 const REPO = join(DIR, "repo");
 const E = JSON.parse(readFileSync(join(DIR, "expected-models.json"), "utf8"));
-const PAIR = JSON.parse(readFileSync(join(DIR, "pair.review.json"), "utf8"));
+const PAIR = JSON.parse(readFileSync(join(DIR, "review.json"), "utf8"));
 
 const resolved = raw => {
   const r = loadReview(raw, { baseDir: DIR });
@@ -23,7 +23,7 @@ const read = (paths, context = 3) => readGitDiff({ repo: REPO, baseSha: E.base, 
 const model = (paths, context, select) => { const r = read(paths, context); assert.equal(r.error, undefined); const n = normalizeDiff(r.pair, select); assert.deepEqual(n.problems, []); return n.model; };
 
 test("the reference pair from git: every block equals its model written from the files; Git D1 equals frozen D2", () => {
-  const { model: m, errors } = resolved(join(DIR, "pair.review.json"));
+  const { model: m, errors } = resolved(join(DIR, "review.json"));
   assert.deepEqual(errors, []);
   for (const b of m.blocks.filter(b => b.kind === "diff")) assert.deepEqual(b.diff, E.models[b.id], b.id);
   const d1 = m.blocks.find(b => b.id === "D1"), d2 = m.blocks.find(b => b.id === "D2");

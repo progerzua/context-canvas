@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { normalizeDiff } from "../state/dist/diff.js";
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "diff-pair");
 const E = JSON.parse(readFileSync(join(DIR, "expected-models.json"), "utf8"));
-const R = JSON.parse(readFileSync(join(DIR, "pair.review.json"), "utf8"));
+const R = JSON.parse(readFileSync(join(DIR, "review.json"), "utf8"));
 
 /** The model back as an input: sides as an author writes them, rows without rowId and change. */
 const asInput = (m, origin = "frozen") => ({

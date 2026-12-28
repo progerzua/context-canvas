@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { TOKEN_CLASSES, changeOf, rowIdOf, tokensFit } from "../state/dist/diff.js";
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "diff-pair");
 const E = JSON.parse(readFileSync(join(DIR, "expected-models.json"), "utf8"));
-const R = JSON.parse(readFileSync(join(DIR, "pair.review.json"), "utf8"));
+const R = JSON.parse(readFileSync(join(DIR, "review.json"), "utf8"));
 
 test("the fixture repository has the stable SHAs the expected models name", () => {
   const rev = t => execFileSync("git", ["-C", join(DIR, "repo"), "rev-parse", t], { encoding: "utf8", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" } }).trim();
