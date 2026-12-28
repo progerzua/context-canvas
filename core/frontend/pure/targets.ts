@@ -1,0 +1,71 @@
+// The arrows of a page: which link of the page data starts at which chip. Pure: no DOM.
+//
+// An arrow is a link (PageData.links, read once by the build through core/state/address.ts) that has a chip to start
+// from: a data-ref attribute in its block's markup. The link gives the address; the chip gives the anchor. A link with
+// no chip draws nothing (a data-ref inside a Markdown code example is escaped text, not a chip), as it always was.
+//
+// Page data built before links were carried has no "links": then the address is read from the chip itself
+// (parseTargets, the legacy reading), so old pages still draw every arrow they drew.
+import type { BlockData, TargetRef } from "./types.js";
+import type { LinkInput } from "../../state/dist/links.js";
+import { formatWritten, markupRefs, readExactReference } from "../../state/dist/address.js";
+import { parseTargets } from "./highlight.js";
+
+type Block = Pick<BlockData, "id" | "kind" | "html">;
+
+const authorOf = (b: Block): string =>
+  "author" in b && typeof (b as { author?: unknown }).author === "string"
+    ? (b as { author: string }).author
+    : b.kind === "code" ? "code" : "explain";
+
+export interface LinkedTargets {
+  targets: TargetRef[];
+  /** Chips whose address no link of the block has: their address was read from the chip (0 on a page the build made). */
+  unlinkedChips: number;
+  /** Links (see chips aside) with no chip to start from: they draw no arrow. */
+  chiplessLinks: number;
+}
+
+/**
+ * The arrows from the page data's links. Order, as the page always drew them (it numbers the wires): block by block;
+ * in a block, the line targets and then the whole-block targets, each in the order of the chips in its markup.
+ * ref: the chip's data-ref as written, so the chip and the target's tags are found by the same text.
+ */
+export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkInput[]): LinkedTargets {
+  const open = new Map<string, Map<string, LinkInput[]>>();
+  let chiplessLinks = 0;
+  for (const l of links) {
+    if (l.origin === "see") continue;
+    chiplessLinks++;
+    let byKey = open.get(l.from);
+    if (!byKey) open.set(l.from, (byKey = new Map()));
+    const key = formatWritten({ block: l.to, a: l.a, b: l.b });
+    const list = byKey.get(key);
+    if (list) list.push(l);
+    else byKey.set(key, [l]);
+  }
+  const targets: TargetRef[] = [];
+  let unlinkedChips = 0;
+  for (const b of blocks) {
+    if (!b.html) continue;
+    const author = authorOf(b);
+    const lines: TargetRef[] = [], wholes: TargetRef[] = [];
+    for (const chip of markupRefs(b.html)) {
+      const w = readExactReference(chip.text);
+      if (!w) continue;
+      const link = open.get(b.id)?.get(formatWritten(w))?.shift();
+      if (link) chiplessLinks--;
+      else unlinkedChips++;
+      const at = link ? { block: link.to, a: link.a, b: link.b } : w;
+      if (at.a !== undefined && at.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, block: at.block, a: at.a, b: at.b });
+      else wholes.push({ from: b.id, author, ref: chip.text, block: at.block, whole: true });
+    }
+    targets.push(...lines, ...wholes);
+  }
+  return { targets, unlinkedChips, chiplessLinks };
+}
+
+/** The arrows of a page: from its links when the page data has them, else read from the chips (older page data). */
+export function targetsOf(data: { blocks: readonly Block[]; links?: unknown }): TargetRef[] {
+  return Array.isArray(data.links) ? targetsFromLinks(data.blocks, data.links as LinkInput[]).targets : parseTargets(data.blocks);
+}

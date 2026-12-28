@@ -1,0 +1,22 @@
+{
+  "format": "canvas-review/1",
+  "id": "address-edge",
+  "title": "Address edge cases",
+  "authors": { "r": { "name": "R" } },
+  "blocks": [
+    { "id": "C1", "kind": "code", "path": "a.py", "content": "def a():\n    x = 1\n    y = 2\n    z = 3\n    return x\n\ndef b():\n    pass\n", "lines": "all",
+      "refs": [[" C2:2", "spaced"], ["C2:3-3", "same ends"]] },
+    { "id": "C2", "kind": "text", "content": "one\ntwo\nthree\nfour\nfive\n", "lines": "all", "refs": ["C1"] },
+    { "id": "Q1", "kind": "comment", "author": "r", "label": "mixed",
+      "html": "<p>[[C1:2-3|range]] then [[C1|whole]], [[see:C2]], [[C1:04|zero]] and <span class=\"ref\" data-ref=\"C2:1\">C2 · 1</span> <i class=\"bid\">C1</i> [[C1:5-5]] [[ C2:4 |pad]]</p>",
+      "refs": [["C1:1", "first"], "C2", ["C1:7-7", "same ends"]] },
+    { "id": "E1", "kind": "explain", "title": "md", "file": "explain/e.md" }
+  ],
+  "tours": [
+    { "id": "t", "title": "T", "steps": [
+      { "focus": ["C1:2-3", "Q1"], "caption": "one" },
+      { "focus": [["C2", 2, 4], "E1", "C1:5-5"], "caption": "two" }
+    ]}
+  ],
+  "arrange": { "columns": [["C1", "C2"]], "near": { "Q1": "C1:3", "E1": "C2" } }
+}

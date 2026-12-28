@@ -95,7 +95,7 @@ export function formatReference(ref: BlockReference): string {
 }
 
 /** The canonical text of an address written in the old shape (a, b both or neither). */
-export function formatWritten(w: Pick<WrittenReference, "block" | "a" | "b">): string {
+export function formatWritten(w: { block: Gid; a?: number | undefined; b?: number | undefined }): string {
   return formatReference(w.a !== undefined && w.b !== undefined ? { kind: "lines", block: w.block, a: w.a, b: w.b } : { kind: "whole", block: w.block });
 }
 

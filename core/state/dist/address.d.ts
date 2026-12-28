@@ -66,7 +66,11 @@ export declare function fromWritten(w: WrittenReference): Parsed;
 /** The canonical text of an address: "C3", "C3:10", "C3:10-12", "ns/C3:…". Equal addresses have equal text. */
 export declare function formatReference(ref: BlockReference): string;
 /** The canonical text of an address written in the old shape (a, b both or neither). */
-export declare function formatWritten(w: Pick<WrittenReference, "block" | "a" | "b">): string;
+export declare function formatWritten(w: {
+    block: Gid;
+    a?: number | undefined;
+    b?: number | undefined;
+}): string;
 /** The namespace of a gid ("" for the project's own blocks), and its local id. */
 export declare function splitGid(gid: Gid): {
     ns: string;

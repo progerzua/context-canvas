@@ -26,7 +26,8 @@ import {
   type Rect,
   type View,
 } from "./pure/geometry.js";
-import { escHtml, parseTargets } from "./pure/highlight.js";
+import { escHtml } from "./pure/highlight.js";
+import { targetsOf } from "./pure/targets.js";
 import type { StorageKeys } from "./pure/keys.js";
 import { autoLayout as pureAutoLayout, copyPositions, placeFresh as purePlaceFresh } from "./pure/layout.js";
 import type { CanvasStatePort } from "./pure/store.js";
@@ -247,7 +248,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   const blocks = DATA.blocks;
   const byId: Record<string, BlockData> = Object.fromEntries(blocks.map(b => [b.id, b]));
   const placed = new Set<string>(PROJECT ? [] : blocks.map(b => b.id));
-  const targets: TargetRef[] = parseTargets(blocks);
+  const targets: TargetRef[] = targetsOf(DATA);
 
   const els = mountBlocks(blocks, targets, dom.world, dom.pinsLayer, PROJECT, {
     legacyIds: legacyDom,
