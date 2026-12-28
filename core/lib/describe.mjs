@@ -7,14 +7,20 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve, isAbsolute, extname } from "node:path";
 import { homedir } from "node:os";
-import { readReference, readFocus, scanMarks, checkFor, asReference } from "../state/dist/address.js";
+import { readReference, readFocus, scanMarks, checkFor, asReference, formatWritten as formatSide } from "../state/dist/address.js";
+import { normalizeDiff } from "../state/dist/diff.js";
 
 export const FORMAT = "canvas-review/1";
+// canvas-review/1.1 is a minor extension: everything of /1 with the same meaning, plus Diff blocks and side addresses.
+export const FORMAT_1_1 = "canvas-review/1.1";
+export const FORMATS = [FORMAT, FORMAT_1_1];
+// Languages the /1 renderer always knew; any other explicit lang is better written in a 1.1 description.
+const LANGS_1 = ["py", "md", "text"];
 export const MODEL = "canvas-model/1";
 
 export const ID_RE = /^[A-Z]\d+$/;           // what the page's ref syntax understands
 const KEY_RE = /^[a-z][a-z0-9_-]*$/;         // review ids, author, group, tour and source keys
-const KINDS = ["code", "text", "explain", "comment"];
+const KINDS = ["code", "text", "explain", "comment", "diff"];
 // Kinds whose content is lines (read from a file or given inline): they take line ranges and line links.
 export const LINE_KINDS = new Set(["code", "text"]);
 const PLACES = ["auto", "row", "column", "left", "right"];
@@ -29,6 +35,8 @@ const FIELDS = {
   text: [...COMMON, "source", "path", "lines", "note", "lang", "stamp", "segments", "content", "title"],
   explain: [...COMMON, "title", "meta", "html", "file"],
   comment: [...COMMON, "author", "label", "badge", "html", "file"],
+  // diff (canvas-review/1.1): frozen ("base", "head", "hunks") or git ("source", "path" | "paths", "context").
+  diff: [...COMMON, "title", "lang", "note", "select", "base", "head", "hunks", "source", "path", "paths", "context"],
 };
 const TOP = ["$schema", "format", "id", "title", "storageKey", "sources", "authors", "groups", "blocks", "tours", "layout", "arrange"];
 
@@ -77,7 +85,9 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
   if (raw.$schema !== undefined && (typeof raw.$schema !== "string" || !raw.$schema.trim())) {
     err("$schema", "must be a non-empty string");
   }
-  if (raw.format !== FORMAT) err("format", `expected "${FORMAT}", got ${JSON.stringify(raw.format)}`);
+  if (!FORMATS.includes(raw.format)) err("format", `expected "${FORMAT}" or "${FORMAT_1_1}" (the versions this renderer reads), got ${JSON.stringify(raw.format)}`);
+  const v11 = raw.format === FORMAT_1_1;
+  const needs11 = what => `${what} needs "format": "${FORMAT_1_1}" (this description says ${JSON.stringify(raw.format)}; 1.1 reads every 1 description the same way)`;
   if (typeof raw.id !== "string" || !KEY_RE.test(raw.id)) err("id", `review id must match ${KEY_RE} (it keys the reader's saved layout), got ${JSON.stringify(raw.id)}`);
   const review = { id: raw.id, title: raw.title ?? raw.id, storageKey: raw.storageKey ?? `canvas:${raw.id}` };
   if (raw.storageKey !== undefined && (typeof raw.storageKey !== "string" || !raw.storageKey)) err("storageKey", "must be a non-empty string");
@@ -145,6 +155,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     else if (seen.has(b.id)) err(at, `duplicate id, first used at blocks[${seen.get(b.id)}]`);
     else seen.set(b.id, i);
     if (!KINDS.includes(b.kind)) return err(at, `kind must be one of ${KINDS.join(", ")} (got ${JSON.stringify(b.kind)})`);
+    if (b.kind === "diff" && !v11) return err(at, needs11(`kind "diff"`));
     unknown(at, b, FIELDS[b.kind]);
 
     const out = { id: b.id, kind: b.kind, at };
@@ -158,6 +169,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     }
 
     if (LINE_KINDS.has(b.kind)) Object.assign(out, codeBlock(b, at));
+    else if (b.kind === "diff") Object.assign(out, diffBlock(b, at));
     else {
       if (b.kind === "explain") { out.title = b.title ?? b.id; if (b.meta !== undefined) out.meta = String(b.meta); }
       if (b.kind === "comment") {
@@ -234,6 +246,49 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     if (b.stamp !== undefined) out.stamp = String(b.stamp);
     // A text block is shown as it is unless a language is asked for; code guesses it from the file name.
     out.lang = b.lang ?? (b.kind === "text" ? "text" : langOf(out.path));
+    if (!v11 && b.lang !== undefined && !LANGS_1.includes(b.lang)) warnings.push(`${at}.lang: "${b.lang}" is beyond the languages of ${FORMAT} (${LANGS_1.join(", ")}); a ${FORMAT_1_1} description says so explicitly`);
+    return out;
+  }
+
+  // A Diff block: frozen hunks (normalized and checked here, no git) or a git pair (read by source.mjs).
+  function diffBlock(b, at) {
+    const out = {};
+    if (b.title !== undefined) out.title = String(b.title);
+    if (b.note !== undefined) out.note = String(b.note);
+    let shown = "";
+    if (b.hunks !== undefined) {
+      for (const k of ["source", "path", "paths", "context"]) if (b[k] !== undefined) err(at, `give either "hunks" (a frozen diff) or "${k}" (a git diff), not both`);
+      for (const k of ["base", "head"]) if (!(k in b)) err(at, `a frozen diff needs "${k}": { "path": … }, or null for a missing side`);
+      const r = normalizeDiff({ origin: "frozen", base: b.base ?? null, head: b.head ?? null, hunks: b.hunks }, b.select);
+      for (const p of r.problems) err(p.where ? `${at}.${p.where}` : at, p.message);
+      out.diff = r.model;
+      out.origin = { type: "frozen" };
+      shown = (isObj(b.head) && typeof b.head.path === "string" ? b.head.path : isObj(b.base) && typeof b.base.path === "string" ? b.base.path : "");
+    } else {
+      if (b.base !== undefined || b.head !== undefined) err(at, `"base" and "head" describe a frozen diff (with "hunks"); a git diff names "path" or "paths"`);
+      let paths = null;
+      if ((b.path === undefined) === (b.paths === undefined)) err(at, `a git diff names "path" (the same path on both sides) or "paths": { "base": …, "head": … } (a rename): exactly one`);
+      else if (b.path !== undefined) {
+        if (typeof b.path !== "string" || !b.path) err(`${at}.path`, "must be a path relative to the source root");
+        else paths = { base: b.path, head: b.path };
+      } else if (!isObj(b.paths) || typeof b.paths.base !== "string" || !b.paths.base || typeof b.paths.head !== "string" || !b.paths.head || Object.keys(b.paths).some(k => k !== "base" && k !== "head")) {
+        err(`${at}.paths`, `must be { "base": "<old path>", "head": "<new path>" }`);
+      } else paths = { base: b.paths.base, head: b.paths.head };
+      const context = b.context ?? 3;
+      if (!Number.isInteger(context) || context < 0) err(`${at}.context`, `must be a whole number of lines ≥ 0 (default 3)`);
+      const src = b.source ?? defaultSource;
+      if (src === null) err(at, sourceNames.length ? `several sources are declared; name one with "source"` : `a git diff needs a git source in "sources"`);
+      else if (!sources[src]) err(`${at}.source`, `"${src}" is not declared in "sources"`);
+      else if (sources[src].type !== "git") err(`${at}.source`, `"${src}" is a folder; a diff needs a git source with "base" and "head"`);
+      else if (!sources[src].base) err(`${at}.source`, `"${src}" has no "base"; a diff compares base and head`);
+      out.source = src;
+      out.gitDiff = { paths, context, ...(b.select !== undefined ? { select: b.select } : {}) };
+      const s = sources[src];
+      out.origin = s && s.type === "git" ? { type: "git", source: src, repo: s.repo, headRef: s.head, baseRef: s.base, sha: null, baseSha: null } : null;
+      shown = paths ? paths.head : "";
+    }
+    out.path = shown;
+    out.lang = b.lang ?? langOf(shown);
     return out;
   }
 
@@ -379,7 +434,11 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
           if (t.a !== undefined && t.b < t.a) { err(w, `range ${target} ends before it starts`); continue; }
           if (!seen.has(t.block)) { err(w, `points at missing block ${t.block}`); continue; }
           if (!inColumn.has(t.block)) { err(w, `${t.block} is not in arrange.columns; near puts a block beside a column`); continue; }
-          if (checkFor(asReference(t), lineModel(blocks[seen.get(t.block)].kind)) === "no-lines") { err(w, `${t.block} is not a code or text block, so it has no lines`); continue; }
+          if (t.side && !v11) { err(w, needs11(`the side address "${formatSide(t)}"`)); continue; }
+          const fit = checkFor(asReference(t), lineModel(blocks[seen.get(t.block)].kind));
+          if (fit === "no-lines") { err(w, `${t.block} is not a code or text block, so it has no lines`); continue; }
+          if (fit === "needs-side") { err(w, `${t.block} is a diff block with two numberings: name the side, "${t.block}:base:${t.a}" or "${t.block}:head:${t.a}"`); continue; }
+          if (fit === "unexpected-side") { err(w, `${t.block} has one numbering, so "${formatSide(t)}" names no side; write "${t.block}:${t.a}"`); continue; }
           placedAt.set(id, w);
           near.push({ id, ...t, via: w });
         }
@@ -393,6 +452,7 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
   // A target is a block of this description, or (in a project) "ns/C3" of another namespace.
   const kindOf = r => r.ns ? (external ? external(r.block) : undefined) : (seen.has(r.block) ? blocks[seen.get(r.block)]?.kind : null);
   const check = (r, via, missing) => {
+    if (r.side && !v11) return err(via, needs11(`the side address "${formatSide(r)}"`));
     const k = kindOf(r);
     if (k === undefined) return err(via, `"${r.block}" names another namespace; that is only valid inside a project`);
     if (!k) return err(via, `${missing} ${r.block}`);
