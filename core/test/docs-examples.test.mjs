@@ -23,3 +23,30 @@ test("every full review.json in INTEGRATION.md passes its schema and the loader"
   const frozen = loadReview(docs[1], { baseDir: root }).model;
   assert.deepEqual(frozen.links.map(l => `${l.block}:${l.side}:${l.a}`), ["D1:base:121", "D1:head:121"]);
 });
+
+test("every Diff block snippet in FORMAT.md and INTEGRATION.md copies as is: it passes the 1.1 schema and the loader", () => {
+  const snippets = [];
+  for (const file of ["docs/FORMAT.md", "docs/INTEGRATION.md"]) {
+    const text = readFileSync(join(root, file), "utf8");
+    for (const [, body] of text.matchAll(/```json\n([\s\S]*?)\n```/g)) {
+      if (!/"kind"\s*:\s*"diff"/.test(body)) continue;
+      // A full review, a single block, or several blocks written one after another.
+      let parsed;
+      try { parsed = [JSON.parse(body)]; } catch { parsed = body.split(/\n(?=\{)/).map(part => JSON.parse(part)); }
+      for (const p of parsed) snippets.push({ file, value: p });
+    }
+  }
+  const blocks = snippets.filter(s => !("format" in s.value));
+  assert.ok(blocks.length >= 3, `Diff block snippets found: ${blocks.length}`);
+  // Each block alone in a 1.1 review with one git source (the loader checks the description; no Git is read).
+  for (const { file, value } of snippets) {
+    const review = "format" in value ? value : {
+      format: "canvas-review/1.1", id: "snippet",
+      sources: { main: { repo: "repo", base: "v-base", head: "v-head" } },
+      blocks: [value],
+    };
+    const v = schemas[review.format];
+    assert.ok(v(review), `${file} ${value.id ?? review.id}: ${ajv.errorsText(v.errors)}`);
+    assert.deepEqual(loadReview(review, { baseDir: root }).errors, [], `${file} ${value.id ?? review.id}`);
+  }
+});

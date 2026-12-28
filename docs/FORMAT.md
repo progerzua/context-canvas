@@ -115,7 +115,7 @@ The change of **one pair of files**, shown unified with two numberings (base and
 
 ```json
 { "id": "D2", "kind": "diff",
-  "base": { "path": "svc/jobs.py", "sha": "<optional full commit>" }, "head": { "path": "svc/jobs.py" },
+  "base": { "path": "svc/jobs.py", "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137" }, "head": { "path": "svc/jobs.py" },
   "hunks": [{
     "baseStart": 120, "baseLines": 3, "headStart": 120, "headLines": 5,
     "rows": [
