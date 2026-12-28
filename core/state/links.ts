@@ -16,6 +16,7 @@ import type { CollectionRef, StepAddress } from "./collection.js";
 import type { BlockAddress, LineRange, ReadingSource } from "./reading.js";
 import type { ProvenanceIndex, ReadingView } from "./sequence.js";
 import { rangeKey } from "./address.js";
+import type { Side } from "./address.js";
 
 // ---------- input: what the page data carries (PageData.links) ----------
 
@@ -36,6 +37,8 @@ export interface LinkInput {
   to: string;
   a?: number;
   b?: number;
+  /** The side of a Diff block's lines ("base" or "head"); absent for one numbering. */
+  side?: Side;
   label: string;
   origin: LinkOrigin;
 }
@@ -57,6 +60,8 @@ export interface Link {
   from: string;
   to: string;
   range: LineRange | null;
+  /** The side of a Diff block's lines; absent for one numbering. Part of the id: base 121 and head 121 are two links. */
+  side?: Side;
   labels: string[];
   origins: LinkOrigin[];
   navOnly: boolean;
@@ -207,9 +212,9 @@ export type PeekAction =
 
 const rangeOf = (l: LinkInput): LineRange | null => (l.a !== undefined && l.b !== undefined ? { a: l.a, b: l.b } : null);
 
-/** The id of an edge: "<from>→<to>" or "<from>→<to>:<a>-<b>". */
-export const linkId = (from: string, to: string, range: LineRange | null): string =>
-  `${from}→${to}${range ? `:${rangeKey(range)}` : ""}`;
+/** The id of an edge: "<from>→<to>", "<from>→<to>:<a>-<b>", or for a Diff side "<from>→<to>:<side>:<a>-<b>". */
+export const linkId = (from: string, to: string, range: LineRange | null, side?: Side | null): string =>
+  `${from}→${to}${range ? `:${rangeKey({ ...range, side: side ?? null })}` : ""}`;
 
 /**
  * The links of a Project from what its authors wrote (PageData.links), once per catalog. blocks: every gid of
@@ -221,10 +226,10 @@ export function buildLinkIndex(project: string, inputs: readonly LinkInput[], bl
   const order: string[] = [];
   for (const l of inputs) {
     const range = rangeOf(l);
-    const id = linkId(l.from, l.to, range);
+    const id = linkId(l.from, l.to, range, l.side);
     let e = links[id];
     if (!e) {
-      e = { id, from: l.from, to: l.to, range, labels: [], origins: [], navOnly: true };
+      e = { id, from: l.from, to: l.to, range, ...(range && l.side ? { side: l.side } : {}), labels: [], origins: [], navOnly: true };
       links[id] = e;
       order.push(id);
       (outgoing[l.from] ??= []).push(id);

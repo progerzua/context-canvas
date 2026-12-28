@@ -7,7 +7,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve, isAbsolute, extname } from "node:path";
 import { homedir } from "node:os";
-import { readReference, readFocus, scanMarks, checkFor } from "../state/dist/address.js";
+import { readReference, readFocus, scanMarks, checkFor, asReference } from "../state/dist/address.js";
 
 export const FORMAT = "canvas-review/1";
 export const MODEL = "canvas-model/1";
@@ -37,9 +37,9 @@ export function parseRef(s) {
   return readReference(s);
 }
 
-// The address model's view of a written address and of a block kind: one place where a side-aware kind will plug in.
-const asReference = r => (r.a === undefined ? { kind: "whole", block: r.block } : { kind: "lines", block: r.block, a: r.a, b: r.b });
-const lineModel = kind => (LINE_KINDS.has(kind) ? "lines" : "none");
+// How a block kind numbers its lines, for checkFor: one numbering (code, text), base and head (diff), or none.
+export const SIDE_KINDS = new Set(["diff"]);
+export const lineModel = kind => (LINE_KINDS.has(kind) ? "lines" : SIDE_KINDS.has(kind) ? "sides" : "none");
 
 const expandHome = p => (p.startsWith("~/") ? resolve(homedir(), p.slice(2)) : p);
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -396,7 +396,10 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
     const k = kindOf(r);
     if (k === undefined) return err(via, `"${r.block}" names another namespace; that is only valid inside a project`);
     if (!k) return err(via, `${missing} ${r.block}`);
-    if (checkFor(asReference(r), lineModel(k)) === "no-lines") err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
+    const fit = checkFor(asReference(r), lineModel(k));
+    if (fit === "no-lines") err(via, `${r.block} is not a code block, so "${r.block}:${r.a}" has no lines; point at the whole block instead`);
+    else if (fit === "needs-side") err(via, `${r.block} is a diff block with two numberings: name the side, "${r.block}:base:${r.a}" or "${r.block}:head:${r.a}"`);
+    else if (fit === "unexpected-side") err(via, `${r.block} has one numbering, so "${r.block}:${r.side}:${r.a}" names no side; write "${r.block}:${r.a}"`);
   };
   for (const l of links) check(l, l.via, "points at missing block");
   for (const t of tours) for (const s of t.steps) for (const f of s.focus) check(f, f.via, "missing block");

@@ -9,32 +9,33 @@
 //   "ns/C3:10-12"    a block of another namespace (inside a project): block is the full gid "ns/C3"
 // and in a tour also the prototype's tuple ["C3", 10, 12].
 //
-// A block of a side-aware kind (a future diff) has two numberings, so a line address there must say which side it
-// means. SideLinesReference is that contract. It is internal: there is no written syntax for it yet, and nothing
-// that reads a description or a page produces one.
+// A Diff block (canvas-review/1.1) has two numberings, base and head, so a line address there names its side:
+//   "D1:base:121", "D1:head:120-122"   → { kind: "side-lines", block: "D1", side: "base", a: 121, b: 121 }
+// "D1:121" names no side and is refused for a Diff block (checkFor: needs-side); "C1:base:3" is refused for a block
+// with one numbering (unexpected-side). The letter of the id does not decide the kind.
 // ---------- grammar ----------
 /** Pieces of the grammar, for the few readers that must find addresses inside markup. */
 export const NS_SRC = "[a-z][a-z0-9_-]*";
 export const ID_SRC = "[A-Z]\\d+";
 export const GID_SRC = `(?:${NS_SRC}\\/)?${ID_SRC}`;
-/** A line suffix as written after the id: ":10" or ":10-12" (digits as written, leading zeros included). */
-export const LINES_SRC = ":\\d+(?:-\\d+)?";
-const REF_RE = new RegExp(`^(?:(${NS_SRC})\\/)?(${ID_SRC})(?::(\\d+)(?:-(\\d+))?)?$`);
+/** A line suffix as written after the id: ":10", ":10-12", ":base:10", ":head:10-12" (digits as written). */
+export const LINES_SRC = ":(?:(?:base|head):)?\\d+(?:-\\d+)?";
+const REF_RE = new RegExp(`^(?:(${NS_SRC})\\/)?(${ID_SRC})(?::(?:(base|head):)?(\\d+)(?:-(\\d+))?)?$`);
 export function readReference(text) {
     const m = typeof text === "string" ? text.trim().match(REF_RE) : null;
     if (!m)
         return null;
     const r = m[1] ? { block: `${m[1]}/${m[2]}`, ns: m[1] } : { block: m[2] };
-    if (m[3] === undefined)
+    if (m[4] === undefined)
         return r;
-    const a = +m[3], b = m[4] === undefined ? a : +m[4];
-    return { ...r, a, b };
+    const a = +m[4], b = m[5] === undefined ? a : +m[5];
+    return m[3] ? { ...r, side: m[3], a, b } : { ...r, a, b };
 }
 /** Like readReference, but the text must be the address exactly, with nothing around it (markup attribute values). */
 export function readExactReference(text) {
     return text === text.trim() ? readReference(text) : null;
 }
-/** A written address as the model: whole or lines, with a ≤ b. */
+/** A written address as the model: whole, lines or side-lines, with a ≤ b. */
 export function parseReference(text) {
     const w = readReference(text);
     if (!w)
@@ -47,15 +48,26 @@ export function fromWritten(w) {
         return { ok: true, ref: { kind: "whole", block: w.block } };
     if (w.b < w.a)
         return { ok: false, error: "reversed" };
+    if (w.side)
+        return { ok: true, ref: { kind: "side-lines", block: w.block, side: w.side, a: w.a, b: w.b } };
     return { ok: true, ref: { kind: "lines", block: w.block, a: w.a, b: w.b } };
 }
-/** The canonical text of an address: "C3", "C3:10", "C3:10-12", "ns/C3:…". Equal addresses have equal text. */
+/** The canonical text of an address: "C3", "C3:10", "C3:10-12", "D1:base:121", "ns/C3:…". Equal addresses, equal text. */
 export function formatReference(ref) {
-    return ref.kind === "whole" ? ref.block : `${ref.block}:${ref.a === ref.b ? ref.a : `${ref.a}-${ref.b}`}`;
+    if (ref.kind === "whole")
+        return ref.block;
+    const range = ref.a === ref.b ? `${ref.a}` : `${ref.a}-${ref.b}`;
+    return ref.kind === "side-lines" ? `${ref.block}:${ref.side}:${range}` : `${ref.block}:${range}`;
 }
-/** The canonical text of an address written in the old shape (a, b both or neither). */
+/** The canonical text of an address written in the old shape (a, b both or neither; side when it has one). */
 export function formatWritten(w) {
-    return formatReference(w.a !== undefined && w.b !== undefined ? { kind: "lines", block: w.block, a: w.a, b: w.b } : { kind: "whole", block: w.block });
+    return formatReference(asReference(w));
+}
+/** The model of an address in the old shape, whatever its range order (the checks that report order come first). */
+export function asReference(w) {
+    if (w.a === undefined || w.b === undefined)
+        return { kind: "whole", block: w.block };
+    return w.side ? { kind: "side-lines", block: w.block, side: w.side, a: w.a, b: w.b } : { kind: "lines", block: w.block, a: w.a, b: w.b };
 }
 /** The namespace of a gid ("" for the project's own blocks), and its local id. */
 export function splitGid(gid) {
@@ -69,8 +81,8 @@ export function qualify(ref, ns) {
     return { ...ref, block: `${ns}/${ref.block}` };
 }
 // ---------- ranges ----------
-/** A range in an edge id: always "a-b", one line as "13-13" (the format of linkId). */
-export const rangeKey = (r) => `${r.a}-${r.b}`;
+/** A range in an edge id: always "a-b", one line as "13-13"; a Diff side before it, "base:121-121" (linkId). */
+export const rangeKey = (r) => `${r.side ? `${r.side}:` : ""}${r.a}-${r.b}`;
 /** A range as a reader sees it on a chip or an arrow end: "8" or "8–9". */
 export const rangeLabel = (r) => (r.a === r.b ? `${r.a}` : `${r.a}–${r.b}`);
 // ---------- tour focus ----------
@@ -84,11 +96,17 @@ export function readFocus(entry) {
         : null;
 }
 export function toFocusEntry(ref) {
-    return ref.a === undefined || ref.b === undefined ? ref.block : [ref.block, ref.a, ref.b];
+    if (ref.a === undefined || ref.b === undefined)
+        return ref.block;
+    return ref.side ? [ref.block, ref.side, ref.a, ref.b] : [ref.block, ref.a, ref.b];
 }
 /** The page data's focus entry back as an address (the data is already checked; nothing is parsed). */
 export function fromFocusEntry(entry) {
-    return typeof entry === "string" ? { kind: "whole", block: entry } : { kind: "lines", block: entry[0], a: entry[1], b: entry[2] };
+    if (typeof entry === "string")
+        return { kind: "whole", block: entry };
+    if (entry.length === 4)
+        return { kind: "side-lines", block: entry[0], side: entry[1], a: entry[2], b: entry[3] };
+    return { kind: "lines", block: entry[0], a: entry[1], b: entry[2] };
 }
 // ---------- marks inside a body ----------
 /** [[C3:10-12|text]], [[C3]] and [[see:C3]], as written in an explanation or a comment (HTML or Markdown). */

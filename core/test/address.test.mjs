@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   readReference, readExactReference, parseReference, fromWritten, formatReference, formatWritten, splitGid, qualify,
   rangeKey, rangeLabel, readFocus, toFocusEntry, fromFocusEntry, scanMarks, replaceInlineMarks, markupRefs, qualifyMarkup,
-  checkFor, fitFor, lineKey,
+  checkFor, fitFor, lineKey, asReference,
 } from "../state/dist/address.js";
 
 test("readReference reads every written form into the old { block, ns?, a?, b? } shape", () => {
@@ -149,9 +149,69 @@ test("lineKey: base 121 and head 121 of one block are different rows; side null 
   assert.equal(lineKey("D1", "head", 121), lineKey("D1", "head", 121));
 });
 
-test("no written syntax produces a side-aware address", () => {
-  for (const s of ["D1:base:121", "D1:head:121", "D1:base:1-2"]) {
-    assert.equal(readReference(s), null, s);
-    assert.deepEqual(parseReference(s), { ok: false, error: "syntax" });
+test("a Diff line names its side: D1:base:121, D1:head:120-122, ns/D1:base:3", () => {
+  assert.deepEqual(readReference("D1:base:121"), { block: "D1", side: "base", a: 121, b: 121 });
+  assert.deepEqual(readReference("D1:head:120-122"), { block: "D1", side: "head", a: 120, b: 122 });
+  assert.deepEqual(readReference(" pr/D1:base:3 "), { block: "pr/D1", ns: "pr", side: "base", a: 3, b: 3 });
+  assert.deepEqual(parseReference("D1:base:121"), { ok: true, ref: { kind: "side-lines", block: "D1", side: "base", a: 121, b: 121 } });
+  assert.deepEqual(parseReference("D1:head:9-4"), { ok: false, error: "reversed" });
+  for (const s of ["D1:base", "D1:base:", "D1:left:1", "D1:BASE:1", "D1:base:1:2", "D1::1", "D1:base:-1", "D1:head:1-"]) assert.equal(readReference(s), null, s);
+  // the letter decides nothing: C1:base:3 reads; whether C1 takes a side is checkFor's question
+  assert.deepEqual(readReference("C1:base:3"), { block: "C1", side: "base", a: 3, b: 3 });
+});
+
+test("formatReference and formatWritten write the side, and only for side lines", () => {
+  for (const s of ["D1:base:121", "D1:head:120-122", "ns/D1:base:3", "C1:5", "C1"]) {
+    const p = parseReference(s);
+    assert.ok(p.ok);
+    assert.equal(formatReference(p.ref), s);
   }
+  assert.equal(formatWritten({ block: "D1", side: "head", a: 7, b: 7 }), "D1:head:7");
+  assert.equal(formatWritten({ block: "D1", side: "head", a: 7, b: 9 }), "D1:head:7-9");
+  assert.equal(formatWritten({ block: "D1", side: "head" }), "D1", "no lines, no side");
+  assert.equal(formatReference(parseReference("D1:base:0121").ref), "D1:base:121");
+});
+
+test("rangeKey keeps base and head apart; one numbering keeps its old form", () => {
+  assert.equal(rangeKey({ a: 121, b: 121 }), "121-121");
+  assert.equal(rangeKey({ a: 121, b: 121, side: "base" }), "base:121-121");
+  assert.notEqual(rangeKey({ a: 121, b: 121, side: "base" }), rangeKey({ a: 121, b: 121, side: "head" }));
+});
+
+test("focus entries carry the side in the page data: [gid, side, a, b]", () => {
+  assert.deepEqual(readFocus("D1:head:121-123"), { block: "D1", side: "head", a: 121, b: 123 });
+  assert.deepEqual(toFocusEntry({ block: "D1", side: "head", a: 121, b: 123 }), ["D1", "head", 121, 123]);
+  assert.deepEqual(fromFocusEntry(["D1", "head", 121, 123]), { kind: "side-lines", block: "D1", side: "head", a: 121, b: 123 });
+  assert.deepEqual(toFocusEntry({ block: "C3", a: 10, b: 20 }), ["C3", 10, 20], "one numbering keeps the old tuple");
+  assert.equal(readFocus(["D1", "base", 1, 2]), null, "a description writes a side as text, not as a tuple");
+});
+
+test("qualifyMarkup gives a namespace to Diff addresses too, chip label included", () => {
+  assert.equal(qualifyMarkup('<span class="ref" data-ref="D1:base:121">D1 · base 121</span> <b data-ref="D1:head:4-5"></b>', "pr"),
+    '<span class="ref" data-ref="pr/D1:base:121">pr/D1 · base 121</span> <b data-ref="pr/D1:head:4-5"></b>');
+  assert.deepEqual(qualify({ kind: "side-lines", block: "D1", side: "base", a: 1, b: 1 }, "pr"), { kind: "side-lines", block: "pr/D1", side: "base", a: 1, b: 1 });
+});
+
+test("asReference: the model of a written address, side included", () => {
+  assert.deepEqual(asReference({ block: "D1", side: "base", a: 1, b: 2 }), { kind: "side-lines", block: "D1", side: "base", a: 1, b: 2 });
+  assert.deepEqual(asReference({ block: "C1", a: 1, b: 2 }), { kind: "lines", block: "C1", a: 1, b: 2 });
+  assert.deepEqual(asReference({ block: "C1" }), { kind: "whole", block: "C1" });
+});
+
+test("linkId: a Diff side is part of the edge id; the ids of one numbering stay byte for byte the same", async () => {
+  const { linkId, buildLinkIndex } = await import("../state/dist/links.js");
+  assert.equal(linkId("Q1", "C1", null), "Q1→C1");
+  assert.equal(linkId("Q1", "C1", { a: 13, b: 13 }), "Q1→C1:13-13");
+  assert.equal(linkId("Q1", "C1", { a: 2, b: 5 }, null), "Q1→C1:2-5");
+  assert.equal(linkId("Q1", "D1", { a: 121, b: 121 }, "base"), "Q1→D1:base:121-121");
+  assert.equal(linkId("Q1", "D1", { a: 121, b: 121 }, "head"), "Q1→D1:head:121-121");
+  const index = buildLinkIndex("p", [
+    { from: "Q1", to: "D1", a: 121, b: 121, side: "base", label: "was", origin: "inline" },
+    { from: "Q1", to: "D1", a: 121, b: 121, side: "head", label: "now", origin: "inline" },
+    { from: "Q1", to: "C1", a: 3, b: 3, label: "", origin: "refs" },
+  ], ["Q1", "D1", "C1"]);
+  assert.deepEqual(Object.keys(index.links), ["Q1→D1:base:121-121", "Q1→D1:head:121-121", "Q1→C1:3-3"]);
+  assert.equal(index.links["Q1→D1:base:121-121"].side, "base");
+  assert.equal("side" in index.links["Q1→C1:3-3"], false);
+  assert.deepEqual(index.incoming.D1, ["Q1→D1:base:121-121", "Q1→D1:head:121-121"], "two links, not merged");
 });

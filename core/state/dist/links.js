@@ -14,8 +14,8 @@
 import { rangeKey } from "./address.js";
 // ---------- the index ----------
 const rangeOf = (l) => (l.a !== undefined && l.b !== undefined ? { a: l.a, b: l.b } : null);
-/** The id of an edge: "<from>→<to>" or "<from>→<to>:<a>-<b>". */
-export const linkId = (from, to, range) => `${from}→${to}${range ? `:${rangeKey(range)}` : ""}`;
+/** The id of an edge: "<from>→<to>", "<from>→<to>:<a>-<b>", or for a Diff side "<from>→<to>:<side>:<a>-<b>". */
+export const linkId = (from, to, range, side) => `${from}→${to}${range ? `:${rangeKey({ ...range, side: side ?? null })}` : ""}`;
 /**
  * The links of a Project from what its authors wrote (PageData.links), once per catalog. blocks: every gid of
  * the Project, in its order (the order of backlinks, and how a missing end is told). The input is not changed.
@@ -26,10 +26,10 @@ export function buildLinkIndex(project, inputs, blocks) {
     const order = [];
     for (const l of inputs) {
         const range = rangeOf(l);
-        const id = linkId(l.from, l.to, range);
+        const id = linkId(l.from, l.to, range, l.side);
         let e = links[id];
         if (!e) {
-            e = { id, from: l.from, to: l.to, range, labels: [], origins: [], navOnly: true };
+            e = { id, from: l.from, to: l.to, range, ...(range && l.side ? { side: l.side } : {}), labels: [], origins: [], navOnly: true };
             links[id] = e;
             order.push(id);
             (outgoing[l.from] ??= []).push(id);
