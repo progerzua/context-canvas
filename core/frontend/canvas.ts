@@ -18,6 +18,7 @@ import {
 import { createCamera } from "./camera.js";
 import { createGestures } from "./gestures.js";
 import { createMeasurer, relTop } from "./measure.js";
+import { linesIn } from "./line-locator.js";
 import {
   meets,
   overlaps as pureOverlaps,
@@ -798,10 +799,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
       if (it.a !== undefined) {
         const bEl = els[it.id];
         if (!bEl) continue;
-        for (const ln of bEl.querySelectorAll<HTMLElement>(".ln")) {
-          const n = +(ln.dataset.line || "0");
-          if (n >= it.a && n <= (it.b ?? it.a)) ln.classList.add("tour");
-        }
+        for (const ln of linesIn(bEl, it.a, it.b ?? it.a)) ln.classList.add("tour");
       }
     }
     drawWires();

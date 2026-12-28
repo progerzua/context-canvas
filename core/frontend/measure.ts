@@ -1,6 +1,8 @@
 // DOM measurement adapter: the single place that reads offsetWidth/offsetHeight/offsetTop from
 // rendered block elements and turns them into pure BlockMeasure value objects for layout & wires.
+// Geometry only: which element is line n or a chip is line-locator.ts.
 import type { ArrangeData, BlockMeasure, LineBox, TargetRef } from "./pure/types.js";
+import { lineEl, refAnchor } from "./line-locator.js";
 
 export function relTop(el: HTMLElement | null, block: HTMLElement): number {
   let y = 0;
@@ -40,7 +42,7 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
     const cached = lineCache.get(key);
     if (cached) return cached;
     const block = els[id];
-    const ln = block?.querySelector<HTMLElement>(`[data-line="${line}"]`) ?? null;
+    const ln = lineEl(block, line);
     const box: LineBox = block && ln ? { top: relTop(ln, block), h: ln.offsetHeight } : { top: 0, h: 0 };
     lineCache.set(key, box);
     return box;
@@ -49,7 +51,7 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
   const chipOffset = (id: string, ref: string): number | null => {
     const block = els[id];
     if (!block) return null;
-    const chip = block.querySelector<HTMLElement>(`[data-ref="${ref}"]`);
+    const chip = refAnchor(block, ref);
     if (!chip) return null;
     return relTop(chip, block) + chip.offsetHeight / 2;
   };

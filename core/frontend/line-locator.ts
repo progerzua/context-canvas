@@ -1,0 +1,36 @@
+// Where the targets of an address are in a mounted block: its visible line rows, the chips links start from and the
+// tags they leave on lines. DOM lookup only: the address itself is core/state/address.ts (parsed once, before the DOM),
+// the coordinates are measure.ts and arrows.ts, which ask here and compute nothing about addresses.
+//
+// A side-aware block (a future diff) has two numberings and a context row with two addresses. Its index
+// (gid, side, n) → row, keyed by lineKey of core/state/address.ts, belongs here, next to lineEl and linesIn.
+
+/** The element of line n of a block (any element marked data-line="n"), or null. */
+export function lineEl(block: HTMLElement | undefined, n: number): HTMLElement | null {
+  return block?.querySelector<HTMLElement>(`[data-line="${n}"]`) ?? null;
+}
+
+/** The line rows (.ln) of a block whose number is in a..b, in document order. */
+export function linesIn(block: HTMLElement, a: number, b: number): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (const ln of block.querySelectorAll<HTMLElement>(".ln")) {
+    const n = +(ln.dataset.line || "0");
+    if (n >= a && n <= b) out.push(ln);
+  }
+  return out;
+}
+
+/** The first element of a block whose data-ref is exactly ref (the anchor an arrow starts from), or null. */
+export function refAnchor(block: HTMLElement | undefined, ref: string): HTMLElement | null {
+  return block?.querySelector<HTMLElement>(`[data-ref="${ref}"]`) ?? null;
+}
+
+/** The first link chip (.ref) of a block whose data-ref is exactly ref. */
+export function refChip(block: HTMLElement, ref: string): HTMLElement | undefined {
+  return [...block.querySelectorAll<HTMLElement>(".ref")].find(c => c.dataset.ref === ref);
+}
+
+/** The tags a link from block `from`, written as ref, leaves on the lines of a target block. */
+export function tagsFor(block: HTMLElement, from: string, ref: string): HTMLElement[] {
+  return [...block.querySelectorAll<HTMLElement>(`.tag[data-t="${from}"]`)].filter(tag => tag.dataset.ref === ref);
+}

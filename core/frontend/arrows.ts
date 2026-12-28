@@ -2,6 +2,7 @@
 // Positioned strictly inside the pane's own root container using local coordinates.
 import { english } from "./static-ui.js";
 import { clampPopupPos, toLocalPoint } from "./pure/geometry.js";
+import { linesIn, refAnchor } from "./line-locator.js";
 import type { ArrowEnd, ArrowSide, BlockData, LineBox, Pos, TargetRef, View } from "./pure/types.js";
 import { endBounds, endLabel, endOf } from "./pure/wires.js";
 
@@ -166,18 +167,15 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     if (end.kind === "code") {
       const el = els[end.block];
       if (!el) return;
-      for (const ln of el.querySelectorAll<HTMLElement>(".ln")) {
-        const n = +(ln.dataset.line || "0");
-        if (n >= end.a && n <= end.b) {
-          ln.style.setProperty("--fc2", color);
-          ln.classList.remove("flash");
-          void ln.offsetWidth;
-          ln.classList.add("flash");
-        }
+      for (const ln of linesIn(el, end.a, end.b)) {
+        ln.style.setProperty("--fc2", color);
+        ln.classList.remove("flash");
+        void ln.offsetWidth;
+        ln.classList.add("flash");
       }
       return;
     }
-    const chip = els[end.from]?.querySelector<HTMLElement>(`[data-ref="${end.ref}"]`);
+    const chip = refAnchor(els[end.from], end.ref);
     if (chip) {
       chip.classList.remove("flash");
       void chip.offsetWidth;

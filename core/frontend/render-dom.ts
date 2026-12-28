@@ -3,6 +3,7 @@
 import { english, initEnglishControls } from "./static-ui.js";
 import { escHtml, highlight } from "./pure/highlight.js";
 import { scopeSvgIds } from "./pure/svg.js";
+import { linesIn, refChip, tagsFor } from "./line-locator.js";
 import type { BlockData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
 
 export interface CanvasDomRefs {
@@ -340,13 +341,10 @@ export function refreshMarks(
     const on = live(t.from) && live(t.block);
     const targetEl = els[t.block];
     if (targetEl) {
-      for (const tag of targetEl.querySelectorAll<HTMLElement>(`.tag[data-t="${t.from}"]`)) {
-        if (tag.dataset.ref === t.ref) tag.hidden = !on;
-      }
+      for (const tag of tagsFor(targetEl, t.from, t.ref)) tag.hidden = !on;
       if (on && !t.whole) {
-        for (const ln of targetEl.querySelectorAll<HTMLElement>(".ln")) {
-          const n = +(ln.dataset.line || "0");
-          if (n >= t.a && n <= t.b && !ln.classList.contains("hl")) {
+        for (const ln of linesIn(targetEl, t.a, t.b)) {
+          if (!ln.classList.contains("hl")) {
             ln.classList.add("hl");
             ln.style.setProperty("--hlc", `var(--au-${t.author})`);
           }
@@ -355,7 +353,7 @@ export function refreshMarks(
     }
     const fromEl = els[t.from];
     if (!fromEl) continue;
-    const chip = [...fromEl.querySelectorAll<HTMLElement>(".ref")].find(c => c.dataset.ref === t.ref);
+    const chip = refChip(fromEl, t.ref);
     if (!chip) continue;
     const missing = live(t.from) && !live(t.block);
     chip.classList.toggle("missing", missing);
