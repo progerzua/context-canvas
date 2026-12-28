@@ -1,7 +1,7 @@
 // Pure syntax highlighting (Python, Markdown, literal text), HTML escaping, and link extraction from
 // block HTML. No DOM, no globals; tested directly in Node.
 import type { BlockData, TargetRef } from "./types.js";
-import { markupRefs, readExactReference } from "../../state/dist/address.js";
+import { formatWritten, markupRefs, readExactReference } from "../../state/dist/address.js";
 
 const KW = new Set(
   "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(
@@ -84,7 +84,7 @@ export function highlight(src: string, lang: string): string[] {
 /**
  * The arrows of page data without links (the legacy reading): every data-ref of a block's markup that is exactly an
  * address (core/state/address.ts), in the order the page always drew them: the line targets of a block, then its
- * whole-block targets, each in the order of the markup. ref: the data-ref as written.
+ * whole-block targets, each in the order of the markup. ref: the data-ref as written; key: the canonical address.
  */
 export function parseTargets(
   blocks: readonly Pick<BlockData, "id" | "kind" | "html">[],
@@ -102,8 +102,9 @@ export function parseTargets(
     for (const { text } of markupRefs(b.html)) {
       const w = readExactReference(text);
       if (!w) continue;
-      if (w.a !== undefined && w.b !== undefined) targets.push({ from: b.id, author, ref: text, block: w.block, a: w.a, b: w.b });
-      else wholes.push({ from: b.id, author, ref: text, block: w.block, whole: true });
+      const key = formatWritten(w);
+      if (w.a !== undefined && w.b !== undefined) targets.push({ from: b.id, author, ref: text, key, block: w.block, a: w.a, b: w.b });
+      else wholes.push({ from: b.id, author, ref: text, key, block: w.block, whole: true });
     }
     targets.push(...wholes);
   }

@@ -134,10 +134,16 @@ export interface PageData {
   arrange: ArrangeData | null;
 }
 
+/**
+ * One arrow of the page. ref: the data-ref of the chip it starts from, as written: the identity of that chip (its
+ * position, the way back to it). key: the canonical address the arrow names (core/state/address.ts): how it meets its
+ * link, the tags on the target lines and every chip naming the same address.
+ */
 export interface LineTargetRef {
   from: string;
   author: string;
   ref: string;
+  key: string;
   block: string;
   whole?: false;
   a: number;
@@ -148,6 +154,7 @@ export interface WholeTargetRef {
   from: string;
   author: string;
   ref: string;
+  key: string;
   block: string;
   whole: true;
 }

@@ -257,7 +257,7 @@ export function mountBlocks(
           const style = hits.length && hits[0] ? ` style="--hlc:var(--au-${hits[0].author})"` : "";
           const tags = hits
             .filter(t => !t.whole && t.a === l.n)
-            .map(t => `<span class="tag" data-t="${t.from}" data-ref="${t.ref}" style="--c:var(--au-${t.author})"></span>`)
+            .map(t => `<span class="tag" data-t="${t.from}" data-ref="${t.key}" style="--c:var(--au-${t.author})"></span>`)
             .join("");
           body += `<div class="${cls}"${style} data-line="${l.n}"><span class="no" data-n="${l.n}"></span><span class="mk" data-m="${l.added ? "+" : ""}"></span><span class="code">${hl[i] || ""}</span><span class="tags">${tags}</span></div>`;
         });
@@ -341,7 +341,7 @@ export function refreshMarks(
     const on = live(t.from) && live(t.block);
     const targetEl = els[t.block];
     if (targetEl) {
-      for (const tag of tagsFor(targetEl, t.from, t.ref)) tag.hidden = !on;
+      for (const tag of tagsFor(targetEl, t.from, t.key)) tag.hidden = !on;
       if (on && !t.whole) {
         for (const ln of linesIn(targetEl, t.a, t.b)) {
           if (!ln.classList.contains("hl")) {
@@ -355,7 +355,7 @@ export function refreshMarks(
     if (!fromEl) continue;
     const missing = live(t.from) && !live(t.block);
     // Every chip naming this address: the same link written twice (or as C3:10 and C3:10-10) is marked on each.
-    for (const chip of refChips(fromEl, t.ref)) {
+    for (const chip of refChips(fromEl, t.key)) {
       chip.classList.toggle("missing", missing);
       chip.title = missing ? (english ? `${t.block} is outside this canvas` : `${t.block} немає на цьому канвасі`) : "";
       const next = chip.nextElementSibling;

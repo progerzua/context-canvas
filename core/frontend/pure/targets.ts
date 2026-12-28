@@ -30,8 +30,8 @@ export interface LinkedTargets {
 /**
  * The arrows from the page data's links. Order, as the page always drew them (it numbers the wires): block by block;
  * in a block, the line targets and then the whole-block targets, each in the order of the chips in its markup.
- * A chip is read like any written address (" C3:10", "C3:10-10" and "C3:010" name C3:10). ref: the canonical
- * address; the chip keeps its text, and line-locator.ts finds it by the address it names.
+ * A chip is read like any written address (" C3:10", "C3:10-10" and "C3:010" name C3:10). ref: the chip's data-ref as
+ * written, so each arrow keeps its own chip; key: the canonical address, for the link, the tags and the marks.
  */
 export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkInput[]): LinkedTargets {
   const open = new Map<string, Map<string, LinkInput[]>>();
@@ -59,8 +59,8 @@ export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkI
       const link = open.get(b.id)?.get(key)?.shift();
       if (!link) { unlinkedChips++; continue; }
       chiplessLinks--;
-      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: key, block: link.to, a: link.a, b: link.b });
-      else wholes.push({ from: b.id, author, ref: key, block: link.to, whole: true });
+      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, key, block: link.to, a: link.a, b: link.b });
+      else wholes.push({ from: b.id, author, ref: chip.text, key, block: link.to, whole: true });
     }
     targets.push(...lines, ...wholes);
   }

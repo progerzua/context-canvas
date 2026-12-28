@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const REVIEWS = ["examples/agent-hub", "examples/demo-a", "examples/demo-b", "examples/demo-arrange", "examples/demo-content",
   "examples/links/ns", "examples/reading/ns", "core/test/fixtures/arrange-order", "core/test/fixtures/arrange-order-block",
-  "core/test/fixtures/layout-wide"];
+  "core/test/fixtures/layout-wide", "core/test/fixtures/address-anchors"];
 const PROJECTS = ["examples/project-shop", "examples/project-layout", "examples/project-content", "examples/links/projects/p",
   "examples/links/projects/q", "examples/reading/projects/p", "examples/reading/projects/q", "examples/agent-hub-workspace/agent-hub"];
 
@@ -48,15 +48,18 @@ test("every example and fixture page: arrows from links equal the legacy chip re
 test("edge writings: every written form of an address draws its arrow, keyed by the canonical address", () => {
   const data = review("core/test/fixtures/address-edge");
   const linked = targetsFromLinks(data.blocks, data.links);
-  const rows = (ts, from) => ts.filter(t => t.from === from).map(t => [t.ref, t.block, t.whole ? "whole" : `${t.a}-${t.b}`]);
+  const rows = (ts, from) => ts.filter(t => t.from === from).map(t => [t.key, t.block, t.whole ? "whole" : `${t.a}-${t.b}`]);
   // Before (the chip's text was the key, a spaced ref drew nothing) → after (the address is the key).
+  // ref stays the chip's text as written: each arrow starts from, and returns to, its own chip.
   const legacy = parseTargets(data.blocks);
-  assert.deepEqual(rows(legacy, "Q1").map(r => r[0]), ["C1:2-3", "C1:04", "C2:1", "C1:5-5", "C2:4", "C1:1", "C1:7-7", "C1", "C2"]);
+  assert.deepEqual(legacy.filter(t => t.from === "Q1").map(t => t.ref), ["C1:2-3", "C1:04", "C2:1", "C1:5-5", "C2:4", "C1:1", "C1:7-7", "C1", "C2"]);
+  assert.deepEqual(linked.targets.filter(t => t.from === "Q1").map(t => t.ref), ["C1:2-3", "C1:04", "C2:1", "C1:5-5", "C2:4", "C1:1", "C1:7-7", "C1", "C2"]);
   assert.deepEqual(rows(linked.targets, "Q1"), [
     ["C1:2-3", "C1", "2-3"], ["C1:4", "C1", "4-4"], ["C2:1", "C2", "1-1"], ["C1:5", "C1", "5-5"], ["C2:4", "C2", "4-4"],
     ["C1:1", "C1", "1-1"], ["C1:7", "C1", "7-7"], ["C1", "C1", "whole"], ["C2", "C2", "whole"],
   ]);
-  assert.deepEqual(rows(legacy, "C1").map(r => r[0]), ["C2:3-3"]);
+  assert.deepEqual(legacy.filter(t => t.from === "C1").map(t => t.ref), ["C2:3-3"]);
+  assert.deepEqual(linked.targets.filter(t => t.from === "C1").map(t => t.ref), [" C2:2", "C2:3-3"]);
   assert.deepEqual(rows(linked.targets, "C1"), [["C2:2", "C2", "2-2"], ["C2:3", "C2", "3-3"]], "the spaced ref \" C2:2\" now draws its arrow");
   // E1 (Markdown): an escaped data-ref in a code example is still no chip and draws nothing; the [[…]] there is a chip.
   assert.deepEqual(rows(linked.targets, "E1").map(r => r[0]), ["C1:1-2", "C1:4"]);
@@ -82,9 +85,10 @@ function legacyOracle(blocks) {
 
 test("the legacy reading (no links) is the one of 3ff88c7 on every page, the edge writings included", async () => {
   const pages = [...[...REVIEWS, "core/test/fixtures/address-edge"].map(review), ...await Promise.all(PROJECTS.map(project))];
-  for (const data of pages) assert.deepEqual(parseTargets(data.blocks), legacyOracle(data.blocks), data.review.id);
+  const noKey = ts => ts.map(({ key, ...t }) => t);
+  for (const data of pages) assert.deepEqual(noKey(parseTargets(data.blocks)), legacyOracle(data.blocks), data.review.id);
   const odd = [{ id: "Q1", kind: "comment", author: "r", html: '<b data-ref="C1:9-3"></b><b data-ref=" C1"></b><b data-ref="ns/C2:01"></b><b data-ref="C3"></b><b data-ref="c4"></b>' }];
-  assert.deepEqual(parseTargets(odd), legacyOracle(odd));
+  assert.deepEqual(noKey(parseTargets(odd)), legacyOracle(odd));
 });
 
 test("page data without links (older pages) reads the arrows from the chips", () => {
@@ -99,7 +103,7 @@ test("with links, the links decide: a chip no link names draws nothing, and is c
   const blocks = [{ id: "Q1", kind: "comment", author: "r", html: '<span class="ref" data-ref="C1:2">x</span><span class="ref" data-ref="C2">y</span>' }];
   const links = [{ from: "Q1", to: "C1", a: 3, b: 3, label: "", origin: "inline" }, { from: "Q1", to: "C2", label: "", origin: "inline" }];
   const r = targetsFromLinks(blocks, links);
-  assert.deepEqual(r.targets, [{ from: "Q1", author: "r", ref: "C2", block: "C2", whole: true }]);
+  assert.deepEqual(r.targets, [{ from: "Q1", author: "r", ref: "C2", key: "C2", block: "C2", whole: true }]);
   assert.equal(r.unlinkedChips, 1, "C1:2 has a chip but no link");
   assert.equal(r.chiplessLinks, 1, "C1:3 has a link but no chip");
   // An empty links list is page data with links, all of them gone: no arrows, not the legacy reading of the chips.

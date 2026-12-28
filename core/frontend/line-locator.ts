@@ -5,8 +5,9 @@
 // A side-aware block (a future diff) has two numberings and a context row with two addresses. Its index
 // (gid, side, n) → row, keyed by lineKey of core/state/address.ts, belongs here, next to lineEl and linesIn.
 //
-// A chip's data-ref stays as its author wrote it ("C3:10-10", " C3:10"); a target carries the canonical address
-// ("C3:10"). Chips and tags are matched by the address they name, not by their text.
+// A chip's data-ref stays as its author wrote it ("C3:10-10", " C3:10"). A target carries both: that text, which is
+// the identity of its own chip (where its arrow starts, where the way back lands), and the canonical address
+// ("C3:10"), by which tags and every chip naming the same address are matched.
 import { formatWritten, readReference } from "../state/dist/address.js";
 
 /** The canonical address a data-ref names ("C3:10-10" and " C3:10" → "C3:10"), or null when it names none. */
@@ -41,9 +42,12 @@ export function linesIn(block: HTMLElement, a: number, b: number): HTMLElement[]
   return out;
 }
 
-/** The first element of a block whose data-ref names the address ref (the anchor an arrow starts from), or null. */
+/**
+ * The chip an arrow starts from: the first element of a block whose data-ref is exactly ref, as written. Two chips
+ * writing one address differently ("C1:2-2", "C1:2") are two anchors; the same text twice shares the first.
+ */
 export function refAnchor(block: HTMLElement | undefined, ref: string): HTMLElement | null {
-  return block ? [...block.querySelectorAll<HTMLElement>("[data-ref]")].find(el => sameRef(el.dataset.ref, ref)) ?? null : null;
+  return block ? [...block.querySelectorAll<HTMLElement>("[data-ref]")].find(el => el.dataset.ref === ref) ?? null : null;
 }
 
 /** Every link chip (.ref) of a block whose data-ref names the address ref ("C3:10" and "C3:10-10" are both C3:10). */

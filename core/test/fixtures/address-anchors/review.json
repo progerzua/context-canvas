@@ -1,0 +1,12 @@
+{
+  "format": "canvas-review/1",
+  "id": "address-anchors",
+  "title": "One address, two chips",
+  "blocks": [
+    { "id": "C1", "kind": "text", "content": "alpha\nbeta\ngamma\ndelta\n", "lines": "all" },
+    { "id": "E1", "kind": "explain", "title": "Two writings",
+      "html": "<p>The first paragraph names the line as a range: [[C1:2-2|first chip]].</p><p>Filler so the second chip sits lower.</p><p>More filler.</p><p>The last paragraph names the same line as one line: [[C1:2|second chip]].</p>" }
+  ],
+  "tours": [{ "id": "t", "title": "T", "steps": [{ "focus": ["E1", "C1:2"], "caption": "Both chips point at line 2." }] }],
+  "arrange": { "rows": [["E1", "C1"]] }
+}

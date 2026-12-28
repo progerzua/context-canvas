@@ -71,14 +71,16 @@ test("lineEl, lineRows and linesIn: the rows of a block by their data-line", () 
   assert.deepEqual(L.linesIn(c3, 20, 30), []);
 });
 
-test("refAnchor and tagsFor find chips and line tags by the address they name, not their text", () => {
-  const a = new El("", { ref: "C1:04" }), b = chip("C1:5-5"), c = chip(" C2:2");
-  const q1 = new El("block", {}, [a, b, c]);
-  assert.equal(L.refAnchor(q1, "C1:4"), a);
-  assert.equal(L.refAnchor(q1, "C1:5"), b);
-  assert.equal(L.refAnchor(q1, "C2:2"), c);
-  assert.equal(L.refAnchor(q1, "C2:3"), null);
-  assert.equal(L.refAnchor(undefined, "C1:4"), null);
+test("refAnchor finds an arrow's own chip by its text as written; tagsFor matches line tags by address", () => {
+  const a = new El("", { ref: "C1:04" }), b = chip("C1:5-5"), c = chip(" C2:2"), d = chip("C1:5"), e = chip("C1:5");
+  const q1 = new El("block", {}, [a, b, c, d, e]);
+  assert.equal(L.refAnchor(q1, "C1:04"), a);
+  assert.equal(L.refAnchor(q1, " C2:2"), c);
+  // two writings of one address are two anchors; the same text twice shares the first (as before the fix)
+  assert.equal(L.refAnchor(q1, "C1:5-5"), b);
+  assert.equal(L.refAnchor(q1, "C1:5"), d);
+  assert.equal(L.refAnchor(q1, "C1:4"), null, "no chip is written C1:4");
+  assert.equal(L.refAnchor(undefined, "C1:04"), null);
   const t1 = tag("Q1", "C1:5"), t2 = tag("Q1", "C1:5-5"), t3 = tag("Q2", "C1:5"), t4 = tag("Q1", "C1:6");
   const c1 = new El("block", {}, [ln(5, [t1, t2, t3]), ln(6, [t4])]);
   assert.deepEqual(L.tagsFor(c1, "Q1", "C1:5"), [t1, t2]);

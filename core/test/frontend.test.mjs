@@ -196,11 +196,11 @@ test("parseTargets extracts line, range, whole-block, and namespaced refs with a
     { id: "C2", kind: "code" },
   ]);
   assert.deepEqual(ts, [
-    { from: "Q1", author: "reviewer2", ref: "C1:8-9", block: "C1", a: 8, b: 9 },
-    { from: "Q1", author: "reviewer2", ref: "money/C2:12", block: "money/C2", a: 12, b: 12 },
-    { from: "Q1", author: "reviewer2", ref: "D1", block: "D1", whole: true },
-    { from: "E1", author: "explain", ref: "C1:5", block: "C1", a: 5, b: 5 },
-    { from: "C1", author: "code", ref: "C2:1-2", block: "C2", a: 1, b: 2 },
+    { from: "Q1", author: "reviewer2", ref: "C1:8-9", key: "C1:8-9", block: "C1", a: 8, b: 9 },
+    { from: "Q1", author: "reviewer2", ref: "money/C2:12", key: "money/C2:12", block: "money/C2", a: 12, b: 12 },
+    { from: "Q1", author: "reviewer2", ref: "D1", key: "D1", block: "D1", whole: true },
+    { from: "E1", author: "explain", ref: "C1:5", key: "C1:5", block: "C1", a: 5, b: 5 },
+    { from: "C1", author: "code", ref: "C2:1-2", key: "C2:1-2", block: "C2", a: 1, b: 2 },
   ]);
 });
 

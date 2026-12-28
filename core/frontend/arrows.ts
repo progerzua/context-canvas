@@ -125,7 +125,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     const tag = el.closest<HTMLElement>(".tag");
     if (tag) {
       open(
-        targets.find(t => t.from === tag.dataset.t && sameRef(t.ref, tag.dataset.ref)),
+        targets.find(t => t.from === tag.dataset.t && sameRef(t.key, tag.dataset.ref)),
         "code",
         clientX,
         clientY,
@@ -138,7 +138,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
       if (!fromBlock) return;
       const from = fromBlock.dataset.block || fromBlock.id.slice(2);
       open(
-        targets.find(t => t.from === from && sameRef(t.ref, ref.dataset.ref)),
+        targets.find(t => t.from === from && t.ref === ref.dataset.ref),
         "comment",
         clientX,
         clientY,
