@@ -8,6 +8,7 @@ export { stateScript, frontendScript, frontendStyles };
 import { readReference, rangeLabel, replaceInlineMarks, toFocusEntry } from "../state/dist/address.js";
 import { normalizeProvenance } from "../state/dist/reading.js";
 import { tokenizeCodeSegment, tokenizeDiffHunk } from "./highlight-node.mjs";
+import { plainAsked } from "./describe.mjs";
 
 const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -162,12 +163,13 @@ export function pageData(model, opts = {}) {
     if (failed) o.unavailable = { reason: failed.reason, message: failed.message };
     if (b.group) o.group = b.group;
     if (b.width !== undefined) o.width = b.width;
-    const effectiveLang = (rawLang, hintPath, isText) => {
+    // The language a block is coloured in. A Text block stays plain unless a language is asked for. A code or Diff
+    // block: an explicit "text" stays plain; another language is used as given; with none, the language comes from
+    // the path (describe writes "text" for a path it does not guess, and only highlight-node knows the rest).
+    const effectiveLang = (rawLang, isText) => {
       if (isText) return rawLang && rawLang !== "text" ? rawLang : "";
-      if (rawLang && rawLang !== "text") return rawLang;
-      // describe.mjs defaults non-.py/.md paths to "text"; let highlight-node infer from path unless .py/.md was forced to "text".
-      const e = extname(hintPath || "").toLowerCase();
-      return rawLang === "text" && (e === ".py" || e === ".md") ? "text" : "";
+      if (plainAsked(b)) return "text";
+      return rawLang && rawLang !== "text" ? rawLang : "";
     };
     if (b.kind === "code" || b.kind === "text") {
       // On the page both are line blocks (arrows to lines, clean copy, pins); a text block is marked as such.
@@ -175,7 +177,7 @@ export function pageData(model, opts = {}) {
       const isText = b.kind === "text";
       if (isText) o.variant = "text";
       if (b.title) o.title = b.title;
-      const hlLang = effectiveLang(b.lang, b.path, isText);
+      const hlLang = effectiveLang(b.lang, isText);
       const segments = failed ? [] : (b.segments || []).map(seg => ({
         ...seg,
         lines: tokenizeCodeSegment(seg.lines, hlLang, { path: b.path, variant: isText ? "text" : "" }),
@@ -193,7 +195,7 @@ export function pageData(model, opts = {}) {
       if (b.title) o.title = b.title;
       const d = b.diff || b;
       const hintPath = b.path || d.head?.path || d.base?.path || "";
-      const hlLang = effectiveLang(b.lang, hintPath, false);
+      const hlLang = effectiveLang(b.lang, false);
       const hunks = failed ? [] : (d.hunks || []).map(h => ({
         ...h,
         rows: tokenizeDiffHunk(h, hlLang, { path: hintPath }),

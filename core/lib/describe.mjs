@@ -23,6 +23,12 @@ const KEY_RE = /^[a-z][a-z0-9_-]*$/;         // review ids, author, group, tour 
 const KINDS = ["code", "text", "explain", "comment", "diff"];
 // Kinds whose content is lines (read from a file or given inline): they take line ranges and line links.
 export const LINE_KINDS = new Set(["code", "text"]);
+
+// A code or Diff block whose author wrote "lang": "text". In the model its lang reads "text" exactly as a guessed one
+// does (a path that is not .py or .md), so the page could not tell "plain on purpose" from "not given". The mark lives
+// beside the model, never in it: model.json and the page data have no field for it.
+const PLAIN_ASKED = new WeakSet();
+export const plainAsked = block => PLAIN_ASKED.has(block);
 const PLACES = ["auto", "row", "column", "left", "right"];
 // Addresses ("C3", "C3:10", "C3:10-12", "shop-money/C3:10-12") and the marks that carry them are read by
 // core/state/address.ts, the one grammar of the core. This module adds the checks and the messages.
@@ -168,9 +174,13 @@ export function normalize(raw, { baseDir, file = "<object>", external = null }) 
       out.width = b.width;
     }
 
-    if (LINE_KINDS.has(b.kind)) Object.assign(out, codeBlock(b, at));
-    else if (b.kind === "diff") Object.assign(out, diffBlock(b, at));
-    else {
+    if (LINE_KINDS.has(b.kind)) {
+      Object.assign(out, codeBlock(b, at));
+      if (b.kind === "code" && b.lang === "text") PLAIN_ASKED.add(out);
+    } else if (b.kind === "diff") {
+      Object.assign(out, diffBlock(b, at));
+      if (b.lang === "text") PLAIN_ASKED.add(out);
+    } else {
       if (b.kind === "explain") { out.title = b.title ?? b.id; if (b.meta !== undefined) out.meta = String(b.meta); }
       if (b.kind === "comment") {
         if (typeof b.author !== "string") err(at, `a comment needs an "author"`);
