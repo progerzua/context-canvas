@@ -250,7 +250,7 @@ You say what is read together, and the page computes the coordinates from the me
 
 ## Workspace: projects and canvases · `canvas-workspace/1`
 
-A workspace lists projects, and each project lists named canvases. Each canvas shows one review. Two canvases may show the same review.
+A workspace lists projects, and each project lists named canvases. Each canvas shows one review. Two canvases may show the same review. A canvas shows the review's own page, so a review with Diff blocks works here; the Project rules below, including the refusal of Diff blocks, do not apply.
 
 ```json
 {

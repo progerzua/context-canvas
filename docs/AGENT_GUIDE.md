@@ -12,7 +12,7 @@ Run commands from the canvas-lib repository root with Node 20+ and the dependenc
 
 **Current limit.** The live queue cannot add Git sources, code blocks or comments with structured links. If a task requires these in an existing live Project, report the gap. Do not edit live `project.json`, `canvases/` or `blocks/`, force an import conflict or restart someone else's server.
 
-**Diff blocks are static only.** A change between two commits goes into a standalone review (`canvas-review/1.1`, [Diff blocks](FORMAT.md#diff-canvas-review11)). A Project, and so the Workspace, refuses a review with Diff blocks before writing anything; build that review on its own and share its `index.html`.
+**Diff blocks are static only.** A change between two commits goes into a standalone review (`canvas-review/1.1`, [Diff blocks](FORMAT.md#diff-canvas-review11)). A Project refuses a review with Diff blocks before writing anything. So do the local Workspace and the projects start page (`core/projects.mjs`), which read Projects. Build that review on its own and share its `index.html`. The offline workspace start page (`core/workspace.mjs`) only frames each review's own page, so a review with Diff blocks opens there as built.
 
 ## Inspect a live Project
 

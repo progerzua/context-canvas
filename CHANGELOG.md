@@ -13,9 +13,9 @@
     - the prebuilt `canvas-build.mjs` grows from 444,759 to 1,370,185 bytes;
     - a page carries its token data: the English Agent Hub example grows from 392,162 to 437,826 bytes (+11.6 %).
 - **Reading lock:** static reviews open in Pan with blocks locked; a lock button next to the modes unlocks dragging by the header. The Workspace is unchanged, including canvases opened inside the offline start pages of `workspace.mjs` and `projects.mjs`.
-- **Copy** keeps empty lines and gives one newline per CRLF line, without numbers or marks.
+- **Copy** on a static review page keeps empty lines and gives one newline per CRLF line, without numbers or marks. Copying in the Workspace is unchanged.
 - The renderer ZIP now holds both schemas and the full licenses of the bundled jsdiff (BSD-3-Clause) and Prism (MIT).
-- Limits: no side-by-side view; Diff blocks are not supported in a Project or the Workspace (a Project refuses them before writing); a hunk that starts inside a multi-line comment or string is highlighted without the state above it.
+- Limits: no side-by-side view; Diff blocks are not supported in a Project, the local Workspace or the projects start page (a Project refuses them before writing; the offline workspace start page frames the review's own page, so its Diff blocks show as built); a hunk that starts inside a multi-line comment or string is highlighted without the state above it.
 
 ## 0.1.0-beta.3 · Integration preview
 
