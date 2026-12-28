@@ -17,6 +17,7 @@ export interface CanvasDomRefs {
   title: HTMLElement;
   tours: HTMLElement;
   modeButtons: HTMLButtonElement[];
+  lockBtn: HTMLButtonElement | null;
   backBtn: HTMLButtonElement;
   fitBtn: HTMLButtonElement;
   blocksBtn: HTMLButtonElement;
@@ -63,6 +64,7 @@ const SHELL_HTML = `<div data-role="viewport"><div data-role="world"><svg data-r
     <button type="button" data-mode="pin" aria-pressed="false">Мітки <kbd>P</kbd></button>
   </span>
   <button type="button" data-role="mode-compact" title="Рух, копіювання, мітки">Рух</button>
+  <button data-role="lock" type="button" aria-pressed="true" hidden>🔒 Закріплено</button>
   <button data-role="back" type="button" hidden title="Повернутись туди, звідки перейшов по стрілці">↩ Назад <kbd>⌫</kbd></button>
   <button data-role="fit" type="button">Вмістити все <kbd>F</kbd></button>
   <button data-role="blocksbtn" type="button" hidden title="Блоки проєкту, яких немає на цьому канвасі">+ Блок</button>
@@ -130,6 +132,7 @@ export function ensureCanvasDom(root: HTMLElement, paneId: string, legacyDom: bo
     title: roleEl(root, "title"),
     tours: roleEl(root, "tours"),
     modeButtons: [...toolbar.querySelectorAll<HTMLButtonElement>(".seg button")],
+    lockBtn: toolbar.querySelector<HTMLButtonElement>('[data-role="lock"]'),
     backBtn: roleEl<HTMLButtonElement>(root, "back"),
     fitBtn: roleEl<HTMLButtonElement>(root, "fit"),
     blocksBtn: roleEl<HTMLButtonElement>(root, "blocksbtn"),

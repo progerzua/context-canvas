@@ -23,6 +23,10 @@ export interface GesturesOptions {
   viewport: HTMLElement;
   world: HTMLElement;
   modeButtons: readonly HTMLButtonElement[];
+  lockButton?: HTMLButtonElement | null;
+  /** When true (Static Canvas outside Workspace), block dragging starts locked behind a pane-local toggle. */
+  blockDragLock?: boolean;
+  onLockChange?: (locked: boolean) => void;
   banner: HTMLElement;
   els: Readonly<Record<string, HTMLElement>>;
   pos: Record<string, Pos>;
@@ -60,6 +64,8 @@ export interface GesturesOptions {
 export interface GesturesController {
   getMode(): Mode;
   setMode(m: Mode): void;
+  isLocked(): boolean;
+  setLocked(locked: boolean): void;
   getDrag(): DragPreview | null;
   cancelDrag(): void;
   dispose(): void;
@@ -83,6 +89,9 @@ export function createGestures(opts: GesturesOptions): GesturesController {
     viewport,
     world,
     modeButtons,
+    lockButton,
+    blockDragLock = false,
+    onLockChange,
     banner,
     els,
     pos,
@@ -120,6 +129,7 @@ export function createGestures(opts: GesturesOptions): GesturesController {
   let disposed = false;
 
   let mode: Mode = "pan";
+  let locked = Boolean(blockDragLock);
   const pts = new Map<number, Pos>();
   let pinch: { d: number; mx: number; my: number } | null = null;
   let drag: DragPreview | null = null;
@@ -187,6 +197,44 @@ export function createGestures(opts: GesturesOptions): GesturesController {
     }
     onDragEnd?.(id, false);
   };
+
+  const syncLock = (): void => {
+    if (!blockDragLock) {
+      root.classList.remove("drag-locked");
+      if (lockButton) lockButton.hidden = true;
+      return;
+    }
+    root.classList.toggle("drag-locked", locked);
+    if (!lockButton) return;
+    lockButton.hidden = false;
+    lockButton.setAttribute("aria-pressed", String(locked));
+    lockButton.textContent = locked
+      ? (english ? "🔒 Locked" : "🔒 Закріплено")
+      : (english ? "🔓 Unlocked" : "🔓 Відімкнено");
+    lockButton.title = locked
+      ? (english
+        ? "Blocks are locked — dragging a header pans the camera. Click to allow moving blocks (source files are not modified)."
+        : "Блоки закріплено — перетягування заголовка рухає камеру. Натисни, щоб дозволити рух блоків (початкові файли не змінюються).")
+      : (english
+        ? "Block dragging is unlocked — drag a block header in Pan mode to move it. Click to lock again (source files are not modified)."
+        : "Рух блоків дозволено — тягни блок за заголовок у режимі «Рух». Натисни, щоб знову закріпити (початкові файли не змінюються).");
+  };
+
+  const setLocked = (next: boolean): void => {
+    if (disposed || !blockDragLock) return;
+    const want = Boolean(next);
+    if (want && drag) cancelDrag();
+    locked = want;
+    syncLock();
+    onLockChange?.(locked);
+  };
+
+  syncLock();
+  if (lockButton && blockDragLock) {
+    lockButton.addEventListener("click", () => {
+      setLocked(!locked);
+    }, { signal });
+  }
 
   const pref = "context-canvas:wheel-mode";
   const classify = wheelGesture();
@@ -346,7 +394,8 @@ export function createGestures(opts: GesturesOptions): GesturesController {
       if (target?.closest(".unplace, .addtarget")) return;
       const header = target?.closest(".bh");
       const block = target?.closest<HTMLElement>(".block");
-      if (header && block && pts.size === 0) {
+      const canDragBlock = !locked && (!blockDragLock || mode === "pan");
+      if (canDragBlock && header && block && pts.size === 0) {
         const id = block.dataset.block || block.id.slice(2);
         const start = pos[id];
         if (!start) return;
@@ -404,10 +453,12 @@ export function createGestures(opts: GesturesOptions): GesturesController {
             if (!disposed) onDrawWires();
           });
         }
-        const now = performance.now();
-        if (now - (drag.saved || 0) > 120) {
-          drag.saved = now;
-          onDragInterimSave();
+        if (!blockDragLock) {
+          const now = performance.now();
+          if (now - (drag.saved || 0) > 120) {
+            drag.saved = now;
+            onDragInterimSave();
+          }
         }
         return;
       }
@@ -475,12 +526,15 @@ export function createGestures(opts: GesturesOptions): GesturesController {
     pinch = null;
     press = null;
     viewport.classList.remove("dragging");
+    root.classList.remove("drag-locked");
     ac.abort();
   };
 
   return {
     getMode: () => mode,
     setMode,
+    isLocked: () => locked,
+    setLocked,
     getDrag: () => drag,
     cancelDrag,
     dispose,

@@ -163,6 +163,7 @@ export function bootCanvas(DATA: PageData): CanvasInstance {
           },
         }
       : {}),
+    blockDragLock: !inWorkspace,
     standalone: {
       keys: KEYS,
       inWorkspace,

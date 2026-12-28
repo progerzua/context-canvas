@@ -192,6 +192,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .canvas-root .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--border); }
 .canvas-root .seg button:last-child { border-right: 0; }
 .canvas-root .seg button[aria-pressed="true"] { background: var(--text); color: var(--panel); font-weight: 600; }
+.canvas-root [data-role="lock"][hidden] { display: none; }
+.canvas-root [data-role="lock"] { flex: none; white-space: nowrap; font-weight: 600; }
+.canvas-root [data-role="lock"][aria-pressed="true"] { border-color: var(--muted); background: color-mix(in srgb, var(--text) 7%, var(--panel)); }
+.canvas-root [data-role="lock"][aria-pressed="false"] { border-color: var(--tour); background: color-mix(in srgb, var(--tour) 16%, var(--panel)); }
+.canvas-root [data-role="lock"]:focus-visible { outline: 2px solid var(--tour); outline-offset: 2px; }
 .canvas-root kbd { font: 11px ui-monospace, Menlo, monospace; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
 .canvas-root .seg button[aria-pressed="true"] kbd { color: inherit; border-color: currentColor; }
 .canvas-root [data-role="zoom"] { color: var(--muted); min-width: 3.5em; font-variant-numeric: tabular-nums; }
@@ -255,6 +260,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .canvas-root .block.lifted { box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 5; }
 .canvas-root .bh { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px 8px; border-bottom: 1px solid var(--border); cursor: move; border-radius: 12px 12px 0 0; }
 .canvas-root .bh:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.canvas-root.drag-locked .bh { cursor: grab; }
+.canvas-root.drag-locked .bh:hover { background: transparent; }
+.canvas-root.drag-locked [data-role="viewport"].dragging .bh { cursor: grabbing; }
+.canvas-root.mode-copy .bh { cursor: default; }
+.canvas-root.mode-pin .bh { cursor: crosshair; }
 .canvas-root .bid { font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 7px; border-radius: 6px; color: #fff; background: var(--muted); letter-spacing: .02em; }
 .canvas-root i.bid { font-style: normal; font-size: 11px; padding: 2px 5px; vertical-align: 1px; background: var(--muted); }
 .canvas-root .bt { font-weight: 650; font-size: 15px; }

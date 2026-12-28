@@ -144,6 +144,8 @@ export interface CanvasMountInputs {
   onNavigateOtherPane?: (end: ArrowEnd) => void;
   legacyImportKeys?: LegacyImportKeys;
   standalone?: StandaloneCanvasOptions;
+  /** Explicit pane-local block-drag lock (Static Canvas outside Workspace). Never inferred from `port`. */
+  blockDragLock?: boolean;
   /** Internal compatibility flag for single-page template.html bootstrap only. */
   legacyDom?: boolean;
   /** Internal hook for legacy-boot.ts to attach the window.* CDP compatibility facade. */
@@ -926,6 +928,9 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
 
   // ---------- gestures ----------
   let releaseHold: (() => void) | null = null;
+  const lockEnabled = root.closest(".tile-host") !== null
+    ? false
+    : (inputs.blockDragLock ?? Boolean(standalone && !standalone.inWorkspace));
   const modeCompact = dom.toolbar.querySelector<HTMLButtonElement>("[data-role='mode-compact']");
   const modeLabel: Record<string, string> = english ? { pan: "Pan", copy: "Copy", pin: "Pins" } : { pan: "Рух", copy: "Копія", pin: "Мітки" };
   const gestures = createGestures({
@@ -933,6 +938,8 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     viewport: dom.viewport,
     world: dom.world,
     modeButtons: dom.modeButtons,
+    lockButton: dom.lockBtn,
+    blockDragLock: lockEnabled,
     banner: dom.banner,
     els,
     pos,

@@ -68,6 +68,7 @@ export function bootEmbeddedReview(data: PageData): void {
     const instance = mountCanvas(root, {
       data, paneId: root === first ? "primary" : "secondary",
       port: store.forCanvas("embedded", "review"), ownsPort: true,
+      blockDragLock: true,
       standalone: {
         keys: storageKeys(data.review.storageKey, false, null, null),
         hideStartHint: true,

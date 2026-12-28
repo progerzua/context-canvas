@@ -12,7 +12,7 @@ const { chrome, first } = await launch(0, "page");
 try {
   const requests = [];
   const P = await connect(first, m => { if (m.method === "Network.requestWillBeSent") requests.push(m.params.request.url); });
-  const { ev, send, key } = P;
+  const { ev, send, key, click } = P;
   await send("Network.enable");
   await openClean(P, "file://" + page);
   const mouse = (type, x, y, buttons = 1) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
@@ -38,9 +38,12 @@ try {
   R.check(`every image in the blocks is loaded (${imgs.length})`, imgs.every(Boolean), JSON.stringify(imgs));
   R.check("the page loads nothing from the network", requests.every(u => u.startsWith("file:") || u.startsWith("data:")), JSON.stringify(requests.filter(u => !/^(file|data):/.test(u))));
 
-  // 1. Header drag.
+  // 1. Header drag (static canvas opens locked; unlock explicitly before dragging a block).
   const A = await ev("DATA.blocks[0].id");
   await ev(`view.s = 1; view.x = 40 - pos.${A}.x; view.y = 140 - pos.${A}.y; applyView(); 1`);
+  const lockPt = await ev("(() => { const b = document.querySelector('[data-role=\"lock\"]'); if (!b || b.hidden || b.getAttribute('aria-pressed') !== 'true') return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+  R.check("static review opens with block drag locked", Boolean(lockPt));
+  if (lockPt) await click(lockPt.x, lockPt.y);
   const before = await ev(`({ x: pos.${A}.x, y: pos.${A}.y })`);
   const hb = await ev(`(() => { const r = document.querySelector('#b-${A} .bh').getBoundingClientRect(); return { x: r.left + 120, y: r.top + 15 }; })()`);
   await drag(hb.x, hb.y, hb.x + 200, hb.y + 100);

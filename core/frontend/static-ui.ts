@@ -22,6 +22,9 @@ export function initEnglishControls(dom: CanvasDomRefs): void {
     compact.textContent = "Pan";
     compact.title = "Pan, copy, pins";
   }
+  if (dom.lockBtn) {
+    dom.lockBtn.textContent = "🔒 Locked";
+  }
   const more = dom.toolbar.querySelector<HTMLElement>('[data-role="more"]');
   if (more) more.textContent = "More";
   label(dom.backBtn, "↩ Back");
