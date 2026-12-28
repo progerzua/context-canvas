@@ -106,7 +106,11 @@ A static review opens in **Рух** (Pan) with its blocks **locked**, so reading
 2. In Pan, drag a block by its header.
 3. Press the button again to lock. The new positions stay; a drag still in progress is cancelled.
 
-The lock belongs to the pane and is never stored: a new Split pane and a reopened page start locked. Esc leaves a mode or a tour but does not unlock. Links, zoom, copy, pins, tours, **Скинути розкладку** (Reset) and **Експорт розкладки** (Export) work while locked. Nothing on the page changes the description or its files. The Workspace has no lock.
+The lock belongs to the pane and is never stored: a new Split pane and a reopened page start locked. Esc leaves a mode or a tour but does not unlock. Links, zoom, copy, pins, tours, **Скинути розкладку** (Reset) and **Експорт розкладки** (Export) work while locked. Nothing on the page changes the description or its files.
+
+**Where the lock applies.** A review page opened from disk, both of its Split panes, a report served over HTTP by the [prebuilt renderer](docs/INTEGRATION.md), and a Project canvas page opened on its own.
+
+**Where it does not.** The Workspace and its panes, and the canvases opened inside the offline start pages that `core/workspace.mjs` and `core/projects.mjs` write. Those start pages are a Workspace shell: blocks drag at once, and moves are kept as before.
 
 ## Roadmap
 
@@ -234,6 +238,14 @@ The browser checks drive headless Chrome over the DevTools protocol (`core/tools
 | `cdp_arrow` | the arrow menu (both ends, lengths, glide, flash, back), line tags, wire middles, links from code blocks, sync between two windows |
 | `cdp_split` | two panes, "open in the other pane", back in that pane, shared layout, the divider |
 | `cdp_layout` | moves and pins survive reload and rebuild, new groups on free space, overlap warning, separate state per review, baked layout, reset, wide comments |
+
+`npm run check` also runs three checks on their own samples, without arguments:
+
+| Check | What it covers |
+|---|---|
+| `cdp_anchors` | two writings of one address in one block: separate arrows, tags and return paths |
+| `cdp_lock` | the reading lock on a page from disk and over HTTP: a locked header drag pans, unlock, move, relock, a drag cancelled by relocking, Esc, Reset |
+| `cdp_diff_copy` | Diff display, side addresses, and copy (CRLF, tabs, empty lines, a selection across highlighted text) |
 
 Tours are not run in a browser. The build checks every tour target, and the unit tests check the deep links (`#tour=<id>&step=<n>`).
 

@@ -239,6 +239,12 @@ You say what is read together, and the page computes the coordinates from the me
   - **Export.** The "Експорт розкладки" button downloads a `layout.json` that `layout` accepts as is.
   - **Reset.** "Скинути розкладку" drops the reader's moves.
   - **Moving blocks.** A static page opens in Pan ("Рух") with blocks locked: dragging a block's header moves the view. The lock button next to the modes ("🔒 Закріплено" / "🔒 Locked") unlocks them; in Pan you then drag a block by its header, and locking again keeps the positions. The lock belongs to the pane and is not stored: every new pane and every reopened page starts locked. Esc leaves a mode or a tour but does not unlock. Reset and Export work while locked. Nothing the page does changes the description or its files.
+  - **Where the lock applies.** The lock is on for:
+    - a review page opened from disk, in both Split panes;
+    - a report served over HTTP by the prebuilt renderer;
+    - a Project canvas page opened on its own.
+
+    It is off in the Workspace and its panes. It is also off on a canvas opened inside an offline start page (`core/workspace.mjs`, `core/projects.mjs`; the canvas URL carries `#ws=…&canvas=…`): that start page is a Workspace shell, so blocks drag at once and a move goes to its store as before.
 - **What happens after a rebuild.** Blocks the reader placed never move. A new block that has no stored position takes its automatic place if that place is free. Otherwise it goes to the nearest free place. A group moves as one piece; a single block moves alone. If two of the reader's blocks overlap (because one grew), the toolbar shows "⚠ Накладаються", and a click shows the pair.
 - **State per review.** Positions, pins, the "tour seen" flag and the split divider are stored under `<storageKey>:layout:v1`, `:pins:v1`, `:toured:v1` and `:split:v1`. Every page opened from disk shares one browser storage, so two reviews keep separate state only through different storage keys. Never reuse an `id` across different reviews.
 
