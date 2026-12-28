@@ -32,13 +32,45 @@ export function readGitDiff({ repo, baseSha, headSha, paths, context }) {
   if (rename && !atHead) return { error: `"${paths.head}" does not exist at head (${short(headSha)}), so "${paths.base}" cannot be renamed to it` };
   if (!atBase && !atHead) return { error: `"${paths.head}" exists neither at base (${short(baseSha)}) nor at head (${short(headSha)})` };
 
+  const between = `between base (${short(baseSha)}) and head (${short(headSha)})`;
+  const asked = rename ? `"${paths.base}" → "${paths.head}"` : `"${paths.head}"`;
+  // A rename names a file that left and a file that arrived. If the old path is still at head or the new one was
+  // already at base, they are two files, and a change of one of them is never shown as the other.
+  if (rename) {
+    const stays = exists(git, headSha, paths.base), was = exists(git, baseSha, paths.head);
+    if (stays || was) return { error: `${asked} is not a rename ${between}: ${[stays && `"${paths.base}" is still there at head`, was && `"${paths.head}" was already there at base`].filter(Boolean).join(", and ")}` };
+  }
+
+  // What git itself reports for these paths, read before any hunk: the pair shown must be exactly the pair asked for.
+  const pathspec = rename ? [paths.base, paths.head] : [paths.base];
+  const listed = git(...DIFF_ARGS, "--name-status", "-z", baseSha, headSha, "--", ...pathspec).split("\0");
+  const changes = [];
+  for (let i = 0; i < listed.length && listed[i]; ) {
+    const status = listed[i++];
+    changes.push(/^[RC]/.test(status) ? { status, from: listed[i++], to: listed[i++] } : { status, from: listed[i], to: listed[i++] });
+  }
+  if (!changes.length) return { error: `${asked} has no change ${between}: there is nothing to show` };
+  const reported = () => changes.map(c => c.from === c.to ? `${c.status} "${c.from}"` : `${c.status} "${c.from}" → "${c.to}"`).join(", ");
+  const one = c => c.from === paths.base && c.to === paths.head;
+
   const run = (...range) => git(...DIFF_ARGS, `-U${context}`, ...range);
-  let files = parsePatch(run(baseSha, headSha, "--", ...(rename ? [paths.base, paths.head] : [paths.base])));
-  // A rename git does not pair (too little left in common) comes as a deletion and an addition: compare the two blobs.
-  if (rename && files.length === 2) files = parsePatch(run(`${baseSha}:${paths.base}`, `${headSha}:${paths.head}`));
-  if (!files.length) return { error: `"${paths.head}" has no change between base (${short(baseSha)}) and head (${short(headSha)}): there is nothing to show` };
-  if (files.length > 1) return { error: `git gave ${files.length} files for "${paths.base}"${rename ? ` → "${paths.head}"` : ""}; a diff shows one pair` };
+  let files;
+  if (!rename && changes.length === 1 && /^[MADT]/.test(changes[0].status) && one(changes[0])) {
+    files = parsePatch(run(baseSha, headSha, "--", paths.base));
+  } else if (rename && changes.length === 1 && changes[0].status[0] === "R" && one(changes[0])) {
+    files = parsePatch(run(baseSha, headSha, "--", paths.base, paths.head));
+  } else if (rename && changes.length === 2 && changes.some(c => c.status === "D" && c.from === paths.base) && changes.some(c => c.status === "A" && c.from === paths.head)) {
+    // A rename git does not pair (too little left in common) comes as a deletion and an addition: compare the two blobs.
+    files = parsePatch(run(`${baseSha}:${paths.base}`, `${headSha}:${paths.head}`));
+  } else {
+    return { error: `git does not report ${asked} as one ${rename ? "renamed pair" : "file"} ${between}; it reports ${reported()}` };
+  }
+  if (files.length !== 1) return { error: `git gave ${files.length} files for ${asked}; a diff shows one pair` };
   const f = files[0];
+  // The same check on the patch itself: a side is the path asked for, or absent (a new or a deleted file).
+  if (![`a/${paths.base}`, "/dev/null"].includes(f.oldFileName) || ![`b/${paths.head}`, "/dev/null"].includes(f.newFileName)) {
+    return { error: `git's patch for ${asked} names "${f.oldFileName}" and "${f.newFileName}", not the pair asked for` };
+  }
   if (f.isBinary) return { error: `"${paths.head}" is a binary file: a diff shows lines of text` };
 
   let baseEof = false, headEof = false;

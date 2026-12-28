@@ -1,0 +1,67 @@
+// A Git Diff block shows exactly the pair it names (core/lib/diff-git.mjs): what git reports for the paths decides,
+// before any hunk is used, and a change of another file is never shown under the path asked for. A small synthetic
+// repository is made for these cases in a temporary folder.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readGitDiff } from "../lib/diff-git.mjs";
+
+const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid",
+  GIT_AUTHOR_DATE: "2026-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2026-01-01T00:00:00Z", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
+export function pairRepo() {
+  const repo = mkdtempSync(join(tmpdir(), "pair-repo-"));
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", env: ENV }).trim();
+  const put = files => { for (const [p, text] of Object.entries(files)) writeFileSync(join(repo, p), text); };
+  git("init", "-q", "-b", "main");
+  put({
+    "a.py": "A old\n", "b.py": "B retained\n",
+    "item[1].py": "unchanged literal\n", "item1.py": "before\n",
+    "q?.py": "q\n", "qa.py": "qa\n", "st*r.py": "s\n", "stXr.py": "sx\n", "sp ace.py": "x\n",
+    "old_name.py": "one\ntwo\nthree\nfour\nfive\nsix\n", "far_old.py": "alpha\nbeta\ngamma\n", "kept.py": "k1\nk2\nk3\n",
+  });
+  git("add", "-A"); git("commit", "-q", "-m", "base");
+  const baseSha = git("rev-parse", "HEAD");
+  put({ "a.py": "A new\n", "item1.py": "after\n", "qa.py": "qa2\n", "stXr.py": "sx2\n", "sp ace.py": "y\n", "kept_copy.py": "k1\nk2\nk3\n" });
+  git("mv", "old_name.py", "new_name.py"); put({ "new_name.py": "one\ntwo\nTHREE\nfour\nfive\nsix\n" });
+  git("rm", "-q", "far_old.py"); put({ "far_new.py": "one\ntwo\nthree\nfour\n" });
+  git("add", "-A"); git("commit", "-q", "-m", "head");
+  return { repo, baseSha, headSha: git("rev-parse", "HEAD"), done: () => rmSync(repo, { recursive: true, force: true }) };
+}
+const R = pairRepo();
+test.after(() => R.done());
+const read = (paths, context = 3) => readGitDiff({ repo: R.repo, baseSha: R.baseSha, headSha: R.headSha, paths, context });
+const texts = pair => pair.hunks.flatMap(h => h.rows.map(r => `${r.base ?? "-"}:${r.head ?? "-"} ${r.text}`));
+
+test("paths that are not a rename are refused: a change of a.py is never shown under b.py", () => {
+  const r = read({ base: "a.py", head: "b.py" });
+  assert.equal(r.pair, undefined);
+  assert.match(r.error, /^"a\.py" → "b\.py" is not a rename between base \(\w{7}\) and head \(\w{7}\): "a\.py" is still there at head, and "b\.py" was already there at base$/);
+});
+
+test("a copy is not a rename: the old path is still there at head", () => {
+  const r = read({ base: "kept.py", head: "kept_copy.py" });
+  assert.equal(r.pair, undefined);
+  assert.match(r.error, /is not a rename .*: "kept\.py" is still there at head$/);
+});
+
+test("a real rename with changes, as git pairs it, keeps its pair and rows", () => {
+  const r = read({ base: "old_name.py", head: "new_name.py" });
+  assert.equal(r.error, undefined);
+  assert.equal(r.pair.base.path, "old_name.py");
+  assert.equal(r.pair.head.path, "new_name.py");
+  assert.deepEqual(texts(r.pair).filter(t => /three|THREE/i.test(t)), ["3:- three", "-:3 THREE"]);
+});
+
+test("a rename git does not pair (nothing in common) is read as the two named versions", () => {
+  const r = read({ base: "far_old.py", head: "far_new.py" });
+  assert.equal(r.error, undefined);
+  assert.deepEqual(texts(r.pair), ["1:- alpha", "2:- beta", "3:- gamma", "-:1 one", "-:2 two", "-:3 three", "-:4 four"]);
+});
+
+test("one path: its own change, and an unchanged path has nothing to show", () => {
+  assert.deepEqual(texts(read({ base: "a.py", head: "a.py" }).pair), ["1:- A old", "-:1 A new"]);
+  assert.match(read({ base: "b.py", head: "b.py" }).error, /^"b\.py" has no change between base/);
+});
