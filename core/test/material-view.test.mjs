@@ -179,6 +179,38 @@ test("loading is a stable empty placeholder, and update replaces it with the lin
   assert.equal(container.removed, 0);
 });
 
+test("selectedCode preserves real empty lines, tabs, spaces, and normalizes CRLF in both compact and full modes", () => {
+  const payload = lines({
+    range: { a: 1, b: 5 },
+    segments: [{
+      start: 1,
+      lines: [
+        { n: 1, text: "alpha\r" },
+        { n: 2, text: "" },
+        { n: 3, text: "\t  indented  \r" },
+        { n: 4, text: "" },
+        { n: 5, text: "omega" },
+      ],
+    }],
+  });
+  for (const mode of ["compact", "full"]) {
+    const container = host();
+    mountMaterial(container, address({ range: { a: 1, b: 5 } }), payload, mode, () => {});
+    const cs = codesOf(container);
+    select(container, cs[0], 0, cs[4], cs[4].textContent.length);
+    assert.equal(copyFrom(container).value, "alpha\n\n\t  indented  \n\nomega", `mode=${mode}`);
+    // Minimal repro: ["alpha", "", "omega"] -> "alpha\n\nomega"
+    const three = host();
+    mountMaterial(three, address({ range: { a: 1, b: 3 } }), lines({
+      range: { a: 1, b: 3 },
+      segments: [{ start: 1, lines: [{ n: 1, text: "alpha" }, { n: 2, text: "" }, { n: 3, text: "omega" }] }],
+    }), mode, () => {});
+    const tcs = codesOf(three);
+    select(three, tcs[0], 0, tcs[2], tcs[2].textContent.length);
+    assert.equal(copyFrom(three).value, "alpha\n\nomega", `3-line empty middle mode=${mode}`);
+  }
+});
+
 test("explanation html is inline, so the page theme reaches it, and no srcdoc frame is created", () => {
   const html = '<p>Пояснення</p><img src="img/chart.png">';
   const container = host();

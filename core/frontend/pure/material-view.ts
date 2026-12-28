@@ -333,14 +333,24 @@ function selectedCode(host: MaterialHost, doc: MaterialHost["ownerDocument"]): s
   for (let i = from; i <= to; i++) {
     const el = all[i];
     if (!el || !el.className.split(/\s+/).includes("material-code")) continue;
-    const text = el.textContent ?? "";
-    if (el === start && el === end) parts.push(text.slice(Math.min(range.startOffset, range.endOffset), Math.max(range.startOffset, range.endOffset)));
-    else if (el === start) parts.push(text.slice(range.startOffset));
-    else if (el === end) parts.push(text.slice(0, range.endOffset));
-    else parts.push(text);
+    const raw = el.textContent ?? "";
+    const text = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    if (el === start && el === end) {
+      const a = Math.min(range.startOffset, range.endOffset);
+      const b = Math.max(range.startOffset, range.endOffset);
+      if (a === b) return null;
+      parts.push(text.slice(a, b));
+    } else if (el === start) {
+      if (text.length > 0 && range.startOffset >= text.length) continue;
+      parts.push(text.slice(range.startOffset));
+    } else if (el === end) {
+      if (text.length > 0 && range.endOffset === 0) continue;
+      parts.push(text.slice(0, range.endOffset));
+    } else {
+      parts.push(text);
+    }
   }
-  const kept = parts.filter((part) => part.length > 0);
-  return kept.length ? kept.join("\n") : null;
+  return parts.length ? parts.join("\n") : null;
 }
 
 export const mountMaterial: MountMaterial = (container, address, payload, mode, onNavigate, lists = null) => {

@@ -351,16 +351,22 @@ export function createGestures(opts: GesturesOptions): GesturesController {
     { signal },
   );
 
-  // Copy only the code text in THIS pane: no line numbers, no + markers, no tags (those live in ::before anyway).
+  // Copy only the code text in THIS pane: no line numbers, no +/- markers, no tags (those live in ::before anyway).
   document.addEventListener(
     "copy",
     e => {
       if (mode !== "copy") return;
       const sel = window.getSelection();
-      if (!sel || !sel.rangeCount) return;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return;
       const r = sel.getRangeAt(0);
       if (!root.contains(r.commonAncestorContainer)) return;
-      const lines = [...world.querySelectorAll<HTMLElement>(".ln")].filter(ln => r.intersectsNode(ln));
+      const lines = [...world.querySelectorAll<HTMLElement>(".ln")].filter(ln => {
+        if (!r.intersectsNode(ln)) return false;
+        if (r.endContainer === ln && r.endOffset === 0) return false;
+        const c = ln.querySelector<HTMLElement>(".code");
+        if (c && r.endContainer === c && r.endOffset === 0 && r.startContainer !== c) return false;
+        return true;
+      });
       if (!lines.length) return;
       const cut = (codeEl: HTMLElement, node: Node, off: number): number => {
         const pre = document.createRange();
@@ -371,7 +377,8 @@ export function createGestures(opts: GesturesOptions): GesturesController {
       const out = lines.map(ln => {
         const c = ln.querySelector<HTMLElement>(".code");
         if (!c) return "";
-        const t = c.textContent || "";
+        const raw = c.textContent || "";
+        const t = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
         const s = c.contains(r.startContainer) ? cut(c, r.startContainer, r.startOffset) : 0;
         const en = c.contains(r.endContainer) ? cut(c, r.endContainer, r.endOffset) : t.length;
         return t.slice(s, en);

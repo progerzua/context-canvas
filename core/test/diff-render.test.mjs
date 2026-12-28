@@ -149,3 +149,56 @@ test("mountBlocks draws unified Diff with data-row (no data-line), two numbering
     globalThis.document = prevDoc;
   }
 });
+
+test("WCAG 2.1 AA contrast: every syntax token in styles.css meets >= 4.5:1 on code, added, removed, and highlight backgrounds in both themes", () => {
+  const css = readFileSync(join(ROOT, "core/frontend/styles.css"), "utf8");
+  const parseVars = block => {
+    const m = {};
+    for (const [, k, v] of block.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) m[k] = v.trim();
+    return m;
+  };
+  const lightBlock = css.match(/:root\s*\{([^}]+)\}/)[1];
+  const darkBlock = css.match(/:root\[data-theme="dark"\][^{]*\{([^}]+)\}/)[1];
+  const light = parseVars(lightBlock);
+  const dark = parseVars(darkBlock);
+
+  const hex = h => {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const rgba = s => {
+    const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([.\d]+))?\)/);
+    return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]];
+  };
+  const blend = (fg, bg) => {
+    const a = fg[3];
+    return [0, 1, 2].map(i => fg[i] * a + bg[i] * (1 - a));
+  };
+  const lum = rgb => {
+    const f = c => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+  };
+  const contrast = (a, b) => {
+    const l1 = lum(a), l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+
+  const tokens = ["text", "kw", "str", "com", "num", "fn", "cls", "bi", "self", "dec", "tag", "attr", "var"];
+  for (const [name, vars, hlcHex] of [["light", light, "#8250df"], ["dark", dark, "#b392f0"]]) {
+    const base = hex(vars["code-bg"]);
+    const bgs = [
+      ["code-bg", base],
+      ["added-bg", blend(rgba(vars["added-bg"]), base)],
+      ["removed-bg", blend(rgba(vars["removed-bg"]), base)],
+      ["hlc-15%", blend([...hex(hlcHex), 0.15], base)],
+    ];
+    for (const tok of tokens) {
+      assert.ok(vars[tok], `${name}: missing --${tok}`);
+      const fg = hex(vars[tok]);
+      for (const [bgName, bg] of bgs) {
+        const cr = contrast(fg, bg);
+        assert.ok(cr >= 4.5, `${name} --${tok} (${vars[tok]}) on ${bgName}: contrast ${cr.toFixed(2)} < 4.5`);
+      }
+    }
+  }
+});
