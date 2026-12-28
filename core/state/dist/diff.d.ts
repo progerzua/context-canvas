@@ -143,3 +143,30 @@ export type Token = readonly [cls: TokenClass, text: string];
 export type TokenLine = readonly Token[];
 /** Whether tokens are a faithful split of a text into allowed classes (what the page may trust). */
 export declare function tokensFit(tokens: readonly (readonly [string, string])[], text: string): tokens is TokenLine;
+/** A problem with a Diff block: where (relative to the block, "" for the block itself) and what, in plain words. */
+export interface DiffProblem {
+    where: string;
+    message: string;
+}
+/**
+ * A pair as an input gives it, before checks: the sides (null when missing) and the hunks as numbered by Git. The
+ * Git adapter fills this from git diff; a frozen block from its own fields. Both go through normalizeDiff.
+ */
+export interface DiffPairInput {
+    origin: "git" | "frozen";
+    base: DiffSideInput | null;
+    head: DiffSideInput | null;
+    hunks: unknown;
+}
+/**
+ * Check a pair and give its normalized model, or every problem found. Rules (both inputs): each hunk's counts match
+ * its rows; each side's numbers run on from its start without a gap; hunks are in order and do not overlap; numbers
+ * are ≥ 1 and every row has at least one; no (side, number) twice; a missing side has no numbers. select keeps the
+ * whole hunks that meet the given lines of a side, each once, in order; a selection that meets no hunk is a problem
+ * (no neighbour stands in). Statuses: add, delete, rename (other path), mode (only the mode changed), modify.
+ * A pair with no hunks and no change of path or mode is a problem: there is nothing to show.
+ */
+export declare function normalizeDiff(pair: DiffPairInput, select?: unknown): {
+    model: DiffModel | null;
+    problems: DiffProblem[];
+};
