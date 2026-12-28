@@ -3,6 +3,7 @@ import type { CanvasState, Command, Placement, Pos, Result } from "../../state/d
 import type { LinkInput } from "../../state/dist/links.js";
 import type { FocusEntry } from "../../state/dist/address.js";
 import type { Provenance } from "../../state/dist/reading.js";
+import type { DiffChange, DiffSide, DiffStatus, TokenLine } from "../../state/dist/diff.js";
 import type { MaterialUnavailableReason } from "./material.js";
 import type { Rect, Size, View } from "./geometry.js";
 
@@ -12,6 +13,8 @@ export interface CodeLine {
   n: number;
   text: string;
   added?: boolean;
+  /** Highlighting of this line (core/state/diff.ts token contract). Absent: plain text. */
+  tokens?: TokenLine;
 }
 
 export interface CodeSegment {
@@ -62,6 +65,42 @@ export interface ExplainBlockData extends BlockBase {
   html: string;
 }
 
+/** One row of a Diff block on the page: the normalized row (core/state/diff.ts DiffRow) and its highlighting. */
+export interface DiffRowData {
+  rowId: string;
+  base: number | null;
+  head: number | null;
+  text: string;
+  change: DiffChange;
+  tokens?: TokenLine;
+}
+
+export interface DiffHunkData {
+  baseStart: number;
+  baseLines: number;
+  headStart: number;
+  headLines: number;
+  rows: DiffRowData[];
+}
+
+/**
+ * A Diff block (canvas-review/1.1): the change of one pair of files, unified, two numberings. A row is drawn with
+ * data-row="<rowId>"; a line address (gid, side, n) finds its row through the rows' base/head numbers (never
+ * data-line). origin "frozen": hunks supplied by the description, shown as given, not verified.
+ */
+export interface DiffBlockData extends BlockBase {
+  kind: "diff";
+  title?: string;
+  lang: string;
+  note?: string;
+  status: DiffStatus;
+  origin: "git" | "frozen";
+  base: DiffSide | null;
+  head: DiffSide | null;
+  hunks: DiffHunkData[];
+}
+
+/** DiffBlockData joins this union when the page draws Diff blocks (the view's change, after the shared commit). */
 export type BlockData = CodeBlockData | CommentBlockData | ExplainBlockData;
 
 export interface AuthorData {

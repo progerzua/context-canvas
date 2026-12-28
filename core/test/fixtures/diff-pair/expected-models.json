@@ -1,0 +1,647 @@
+{
+  "base": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+  "head": "139ef48b883e687a96e9552f63dd087dec43af04",
+  "models": {
+    "D1": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "svc/jobs.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/jobs.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 118,
+          "baseLines": 7,
+          "headStart": 118,
+          "headLines": 9,
+          "rows": [
+            {
+              "rowId": "b118.h118",
+              "base": 118,
+              "head": 118,
+              "text": "    step_117 = compute(117)  # filler 117",
+              "change": "context"
+            },
+            {
+              "rowId": "b119.h119",
+              "base": 119,
+              "head": 119,
+              "text": "    step_118 = compute(118)  # filler 118",
+              "change": "context"
+            },
+            {
+              "rowId": "b120.h120",
+              "base": 120,
+              "head": 120,
+              "text": "    step_119 = compute(119)  # filler 119",
+              "change": "context"
+            },
+            {
+              "rowId": "b121",
+              "base": 121,
+              "head": null,
+              "text": "    if not user.can_run(job): raise PermissionError(job.id)",
+              "change": "del"
+            },
+            {
+              "rowId": "h121",
+              "base": null,
+              "head": 121,
+              "text": "    job.start()",
+              "change": "add"
+            },
+            {
+              "rowId": "h122",
+              "base": null,
+              "head": 122,
+              "text": "    audit(job, user)",
+              "change": "add"
+            },
+            {
+              "rowId": "h123",
+              "base": null,
+              "head": 123,
+              "text": "    notify(user)",
+              "change": "add"
+            },
+            {
+              "rowId": "b122.h124",
+              "base": 122,
+              "head": 124,
+              "text": "    tail_1 = compute(1)  # filler 1",
+              "change": "context"
+            },
+            {
+              "rowId": "b123.h125",
+              "base": 123,
+              "head": 125,
+              "text": "    tail_2 = compute(2)  # filler 2",
+              "change": "context"
+            },
+            {
+              "rowId": "b124.h126",
+              "base": 124,
+              "head": 126,
+              "text": "    tail_3 = compute(3)  # filler 3",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D2": {
+      "status": "modify",
+      "origin": "frozen",
+      "base": {
+        "path": "svc/jobs.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/jobs.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 118,
+          "baseLines": 7,
+          "headStart": 118,
+          "headLines": 9,
+          "rows": [
+            {
+              "rowId": "b118.h118",
+              "base": 118,
+              "head": 118,
+              "text": "    step_117 = compute(117)  # filler 117",
+              "change": "context"
+            },
+            {
+              "rowId": "b119.h119",
+              "base": 119,
+              "head": 119,
+              "text": "    step_118 = compute(118)  # filler 118",
+              "change": "context"
+            },
+            {
+              "rowId": "b120.h120",
+              "base": 120,
+              "head": 120,
+              "text": "    step_119 = compute(119)  # filler 119",
+              "change": "context"
+            },
+            {
+              "rowId": "b121",
+              "base": 121,
+              "head": null,
+              "text": "    if not user.can_run(job): raise PermissionError(job.id)",
+              "change": "del"
+            },
+            {
+              "rowId": "h121",
+              "base": null,
+              "head": 121,
+              "text": "    job.start()",
+              "change": "add"
+            },
+            {
+              "rowId": "h122",
+              "base": null,
+              "head": 122,
+              "text": "    audit(job, user)",
+              "change": "add"
+            },
+            {
+              "rowId": "h123",
+              "base": null,
+              "head": 123,
+              "text": "    notify(user)",
+              "change": "add"
+            },
+            {
+              "rowId": "b122.h124",
+              "base": 122,
+              "head": 124,
+              "text": "    tail_1 = compute(1)  # filler 1",
+              "change": "context"
+            },
+            {
+              "rowId": "b123.h125",
+              "base": 123,
+              "head": 125,
+              "text": "    tail_2 = compute(2)  # filler 2",
+              "change": "context"
+            },
+            {
+              "rowId": "b124.h126",
+              "base": 124,
+              "head": 126,
+              "text": "    tail_3 = compute(3)  # filler 3",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D3": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "svc/cancel.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/cancel.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 6,
+          "headStart": 1,
+          "headLines": 2,
+          "rows": [
+            {
+              "rowId": "b1",
+              "base": 1,
+              "head": null,
+              "text": "def legacy_cancel(job):",
+              "change": "del"
+            },
+            {
+              "rowId": "b2",
+              "base": 2,
+              "head": null,
+              "text": "    job.state = \"cancelled\"",
+              "change": "del"
+            },
+            {
+              "rowId": "b3",
+              "base": 3,
+              "head": null,
+              "text": "    return job",
+              "change": "del"
+            },
+            {
+              "rowId": "b4",
+              "base": 4,
+              "head": null,
+              "text": "",
+              "change": "del"
+            },
+            {
+              "rowId": "b5.h1",
+              "base": 5,
+              "head": 1,
+              "text": "def keep():",
+              "change": "context"
+            },
+            {
+              "rowId": "b6.h2",
+              "base": 6,
+              "head": 2,
+              "text": "    return 1",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D4": {
+      "status": "add",
+      "origin": "git",
+      "base": null,
+      "head": {
+        "path": "svc/new.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": "100644",
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 0,
+          "baseLines": 0,
+          "headStart": 1,
+          "headLines": 1,
+          "rows": [
+            {
+              "rowId": "h1",
+              "base": null,
+              "head": 1,
+              "text": "fresh = True",
+              "change": "add"
+            }
+          ]
+        }
+      ]
+    },
+    "D5": {
+      "status": "delete",
+      "origin": "git",
+      "base": {
+        "path": "svc/old.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": "100644",
+        "noNewlineAtEnd": false
+      },
+      "head": null,
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 1,
+          "headStart": 0,
+          "headLines": 0,
+          "rows": [
+            {
+              "rowId": "b1",
+              "base": 1,
+              "head": null,
+              "text": "obsolete = True",
+              "change": "del"
+            }
+          ]
+        }
+      ]
+    },
+    "D6": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "svc/eof.txt",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": true
+      },
+      "head": {
+        "path": "svc/eof.txt",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 3,
+          "headStart": 1,
+          "headLines": 3,
+          "rows": [
+            {
+              "rowId": "b1.h1",
+              "base": 1,
+              "head": 1,
+              "text": "line one",
+              "change": "context"
+            },
+            {
+              "rowId": "b2",
+              "base": 2,
+              "head": null,
+              "text": "line two",
+              "change": "del"
+            },
+            {
+              "rowId": "b3",
+              "base": 3,
+              "head": null,
+              "text": "last line without newline",
+              "change": "del"
+            },
+            {
+              "rowId": "h2",
+              "base": null,
+              "head": 2,
+              "text": "line TWO",
+              "change": "add"
+            },
+            {
+              "rowId": "h3",
+              "base": null,
+              "head": 3,
+              "text": "last line now with newline",
+              "change": "add"
+            }
+          ]
+        }
+      ]
+    },
+    "D7": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "svc/crlf.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/crlf.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 3,
+          "headStart": 1,
+          "headLines": 3,
+          "rows": [
+            {
+              "rowId": "b1.h1",
+              "base": 1,
+              "head": 1,
+              "text": "a = 1\r",
+              "change": "context"
+            },
+            {
+              "rowId": "b2",
+              "base": 2,
+              "head": null,
+              "text": "b = 2\r",
+              "change": "del"
+            },
+            {
+              "rowId": "h2",
+              "base": null,
+              "head": 2,
+              "text": "b = 20\r",
+              "change": "add"
+            },
+            {
+              "rowId": "b3.h3",
+              "base": 3,
+              "head": 3,
+              "text": "c = 3\r",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D8": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "svc/multi.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/multi.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 25,
+          "baseLines": 6,
+          "headStart": 25,
+          "headLines": 6,
+          "rows": [
+            {
+              "rowId": "b25.h25",
+              "base": 25,
+              "head": 25,
+              "text": "value_25 = 25",
+              "change": "context"
+            },
+            {
+              "rowId": "b26.h26",
+              "base": 26,
+              "head": 26,
+              "text": "value_26 = 26",
+              "change": "context"
+            },
+            {
+              "rowId": "b27.h27",
+              "base": 27,
+              "head": 27,
+              "text": "value_27 = 27",
+              "change": "context"
+            },
+            {
+              "rowId": "b28",
+              "base": 28,
+              "head": null,
+              "text": "value_28 = 28",
+              "change": "del"
+            },
+            {
+              "rowId": "h28",
+              "base": null,
+              "head": 28,
+              "text": "value_28 = 280",
+              "change": "add"
+            },
+            {
+              "rowId": "b29.h29",
+              "base": 29,
+              "head": 29,
+              "text": "value_29 = 29",
+              "change": "context"
+            },
+            {
+              "rowId": "b30.h30",
+              "base": 30,
+              "head": 30,
+              "text": "value_30 = 30",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D9": {
+      "status": "rename",
+      "origin": "git",
+      "base": {
+        "path": "svc/before_name.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/after_name.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 3,
+          "headStart": 1,
+          "headLines": 3,
+          "rows": [
+            {
+              "rowId": "b1",
+              "base": 1,
+              "head": null,
+              "text": "name = \"before\"",
+              "change": "del"
+            },
+            {
+              "rowId": "h1",
+              "base": null,
+              "head": 1,
+              "text": "name = \"after\"",
+              "change": "add"
+            },
+            {
+              "rowId": "b2.h2",
+              "base": 2,
+              "head": 2,
+              "text": "kind = \"renamed\"",
+              "change": "context"
+            },
+            {
+              "rowId": "b3.h3",
+              "base": 3,
+              "head": 3,
+              "text": "size = 3",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    },
+    "D10": {
+      "status": "rename",
+      "origin": "git",
+      "base": {
+        "path": "svc/same_name.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/moved_name.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": []
+    },
+    "D11": {
+      "status": "mode",
+      "origin": "git",
+      "base": {
+        "path": "svc/run.sh",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": "100644",
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "svc/run.sh",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": "100755",
+        "noNewlineAtEnd": false
+      },
+      "hunks": []
+    },
+    "D12": {
+      "status": "modify",
+      "origin": "git",
+      "base": {
+        "path": "docs/нотатки план.md",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "head": {
+        "path": "docs/нотатки план.md",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04",
+        "mode": null,
+        "noNewlineAtEnd": false
+      },
+      "hunks": [
+        {
+          "baseStart": 1,
+          "baseLines": 2,
+          "headStart": 1,
+          "headLines": 2,
+          "rows": [
+            {
+              "rowId": "b1",
+              "base": 1,
+              "head": null,
+              "text": "Перший рядок",
+              "change": "del"
+            },
+            {
+              "rowId": "h1",
+              "base": null,
+              "head": 1,
+              "text": "Перший рядок, змінений",
+              "change": "add"
+            },
+            {
+              "rowId": "b2.h2",
+              "base": 2,
+              "head": 2,
+              "text": "Другий рядок",
+              "change": "context"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
