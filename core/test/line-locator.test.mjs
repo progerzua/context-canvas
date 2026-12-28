@@ -47,6 +47,14 @@ test("refKey and sameRef: data-ref texts name addresses, however they are writte
   assert.equal(L.sameRef("nope", "nope"), false);
 });
 
+test("refChips: every chip of a block naming the address, so each written link gets its own mark", () => {
+  const a = chip("C3:10"), b = chip("C3:10-10"), c = chip("C3:11"), d = chip("C3:10");
+  const q1 = new El("block", {}, [new El("", {}, [a, c]), b, d]);
+  assert.deepEqual(L.refChips(q1, "C3:10"), [a, b, d]);
+  assert.deepEqual(L.refChips(q1, "C3:11"), [c]);
+  assert.deepEqual(L.refChips(q1, "C9"), []);
+});
+
 const ln = (n, kids = []) => new El("ln", { line: String(n) }, kids);
 const tag = (t, ref) => new El("tag", { t, ref });
 

@@ -3,7 +3,7 @@
 import { english, initEnglishControls } from "./static-ui.js";
 import { escHtml, highlight } from "./pure/highlight.js";
 import { scopeSvgIds } from "./pure/svg.js";
-import { linesIn, refChip, tagsFor } from "./line-locator.js";
+import { linesIn, refChips, tagsFor } from "./line-locator.js";
 import type { BlockData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
 
 export interface CanvasDomRefs {
@@ -353,20 +353,21 @@ export function refreshMarks(
     }
     const fromEl = els[t.from];
     if (!fromEl) continue;
-    const chip = refChip(fromEl, t.ref);
-    if (!chip) continue;
     const missing = live(t.from) && !live(t.block);
-    chip.classList.toggle("missing", missing);
-    chip.title = missing ? (english ? `${t.block} is outside this canvas` : `${t.block} немає на цьому канвасі`) : "";
-    const next = chip.nextElementSibling;
-    const add = next && next.classList.contains("addtarget") ? next : null;
-    if (missing && isProject && !add) {
-      chip.insertAdjacentHTML(
-        "afterend",
-        `<button type="button" class="addtarget" data-block="${escHtml(t.block)}" title="${english ? `Place ${escHtml(t.block)} on this canvas` : `Розмістити ${escHtml(t.block)} на цьому канвасі`}">+ ${english ? "add to canvas" : "на полотно"}</button>`,
-      );
+    // Every chip naming this address: the same link written twice (or as C3:10 and C3:10-10) is marked on each.
+    for (const chip of refChips(fromEl, t.ref)) {
+      chip.classList.toggle("missing", missing);
+      chip.title = missing ? (english ? `${t.block} is outside this canvas` : `${t.block} немає на цьому канвасі`) : "";
+      const next = chip.nextElementSibling;
+      const add = next && next.classList.contains("addtarget") ? next : null;
+      if (missing && isProject && !add) {
+        chip.insertAdjacentHTML(
+          "afterend",
+          `<button type="button" class="addtarget" data-block="${escHtml(t.block)}" title="${english ? `Place ${escHtml(t.block)} on this canvas` : `Розмістити ${escHtml(t.block)} на цьому канвасі`}">+ ${english ? "add to canvas" : "на полотно"}</button>`,
+        );
+      }
+      if (!missing && add) add.remove();
     }
-    if (!missing && add) add.remove();
   }
   renderBlockPanel(dom, blocks, placed, isProject);
 }

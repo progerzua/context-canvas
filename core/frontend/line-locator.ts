@@ -46,9 +46,9 @@ export function refAnchor(block: HTMLElement | undefined, ref: string): HTMLElem
   return block ? [...block.querySelectorAll<HTMLElement>("[data-ref]")].find(el => sameRef(el.dataset.ref, ref)) ?? null : null;
 }
 
-/** The first link chip (.ref) of a block whose data-ref names the address ref. */
-export function refChip(block: HTMLElement, ref: string): HTMLElement | undefined {
-  return [...block.querySelectorAll<HTMLElement>(".ref")].find(c => sameRef(c.dataset.ref, ref));
+/** Every link chip (.ref) of a block whose data-ref names the address ref ("C3:10" and "C3:10-10" are both C3:10). */
+export function refChips(block: HTMLElement, ref: string): HTMLElement[] {
+  return [...block.querySelectorAll<HTMLElement>(".ref")].filter(c => sameRef(c.dataset.ref, ref));
 }
 
 /** The tags a link from block `from` to the address ref leaves on the lines of a target block. */
