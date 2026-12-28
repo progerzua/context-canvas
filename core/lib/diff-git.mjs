@@ -16,9 +16,13 @@ export const DIFF_ARGS = [
   "--src-prefix=a/", "--dst-prefix=b/", "-M", "--diff-algorithm=myers", "--indent-heuristic", "--inter-hunk-context=0", "--no-relative",
 ];
 
-const exists = (git, sha, path) => {
-  try { git("cat-file", "-e", `${sha}:${path}`); return true; } catch { return false; }
+// The type of the object at sha:path ("blob" for a file, "tree" for a folder, "commit" for a submodule), or null
+// when there is none.
+const typeAt = (git, sha, path) => {
+  try { return git("cat-file", "-t", `${sha}:${path}`).trim(); } catch { return null; }
 };
+const exists = (git, sha, path) => typeAt(git, sha, path) !== null;
+const WHAT = { tree: "a folder", commit: "a submodule" };
 const short = sha => sha.slice(0, 7);
 
 /**
@@ -28,6 +32,11 @@ const short = sha => sha.slice(0, 7);
 export function readGitDiff({ repo, baseSha, headSha, paths, context }) {
   const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8", maxBuffer: 256 << 20, stdio: ["ignore", "pipe", "pipe"] });
   const rename = paths.base !== paths.head;
+  // Each side is one file or nothing: a folder would bring the files inside it under its own name.
+  for (const [path, sha, side] of [[paths.base, baseSha, "base"], [paths.head, headSha, "head"]]) {
+    const type = typeAt(git, sha, path);
+    if (type && type !== "blob") return { error: `"${path}" is ${WHAT[type] ?? `a git ${type}`} at ${side} (${short(sha)}), not a file: a diff shows one file` };
+  }
   const atBase = exists(git, baseSha, paths.base), atHead = exists(git, headSha, paths.head);
   if (rename && !atBase) return { error: `"${paths.base}" does not exist at base (${short(baseSha)}), so it cannot be renamed to "${paths.head}"` };
   if (rename && !atHead) return { error: `"${paths.head}" does not exist at head (${short(headSha)}), so "${paths.base}" cannot be renamed to it` };

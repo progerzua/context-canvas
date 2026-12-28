@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readGitDiff } from "../lib/diff-git.mjs";
@@ -22,11 +22,13 @@ export function pairRepo() {
     "q?.py": "q\n", "qa.py": "qa\n", "st*r.py": "s\n", "stXr.py": "sx\n", "sp ace.py": "x\n",
     "old_name.py": "one\ntwo\nthree\nfour\nfive\nsix\n", "far_old.py": "alpha\nbeta\ngamma\n", "kept.py": "k1\nk2\nk3\n",
   });
+  mkdirSync(join(repo, "nested")); put({ "nested/a": "old\n", "gone.py": "g\n" });
   git("add", "-A"); git("commit", "-q", "-m", "base");
   const baseSha = git("rev-parse", "HEAD");
   put({ "a.py": "A new\n", "item1.py": "after\n", "qa.py": "qa2\n", "stXr.py": "sx2\n", "sp ace.py": "y\n", "kept_copy.py": "k1\nk2\nk3\n" });
   git("mv", "old_name.py", "new_name.py"); put({ "new_name.py": "one\ntwo\nTHREE\nfour\nfive\nsix\n" });
   git("rm", "-q", "far_old.py"); put({ "far_new.py": "one\ntwo\nthree\nfour\n" });
+  put({ "nested/a": "new\n" }); git("rm", "-q", "gone.py"); mkdirSync(join(repo, "gone.py")); put({ "gone.py/inner": "i\n" });
   git("add", "-A"); git("commit", "-q", "-m", "head");
   return { repo, baseSha, headSha: git("rev-parse", "HEAD"), done: () => rmSync(repo, { recursive: true, force: true }) };
 }
@@ -87,4 +89,17 @@ test("Code added marks: a code block at item[1].py gets none of item1.py's added
   assert.deepEqual(added("C1"), [], "item[1].py did not change");
   assert.deepEqual(added("C3"), [], "q?.py did not change");
   assert.deepEqual(added("C2"), [1], "item1.py did");
+});
+
+test("a folder is not a file: as path, as either side of paths, and when a file became a folder", () => {
+  const folder = /^"nested" is a folder at (base|head) \(\w{7}\), not a file: a diff shows one file$/;
+  for (const paths of [{ base: "nested", head: "nested" }, { base: "nested", head: "far_new.py" }, { base: "far_old.py", head: "nested" }]) {
+    const r = read(paths);
+    assert.equal(r.pair, undefined, JSON.stringify(paths));
+    assert.match(r.error, folder, JSON.stringify(paths));
+  }
+  // gone.py is a file at base and a folder at head.
+  const r = read({ base: "gone.py", head: "gone.py" });
+  assert.equal(r.pair, undefined);
+  assert.match(r.error, /^"gone\.py" is a folder at head \(\w{7}\), not a file/);
 });
