@@ -230,3 +230,41 @@ test("end-to-end buildReview on real diff-pair fixture: Git D1 and frozen D2 yie
   assert.deepEqual(data.tours[0].steps[0].focus, [["D1", "base", 121, 121]]);
   assert.deepEqual(data.tours[0].steps[1].focus, [["D1", "head", 121, 123], "Q1"]);
 });
+
+test("WCAG 2.1 AA contrast: both line-number columns of a Diff read at >= 4.5:1 on plain, added, removed and focused rows in both themes", () => {
+  const css = readFileSync(join(ROOT, "core/frontend/styles.css"), "utf8");
+  const vars = block => Object.fromEntries([...block.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map(([, k, v]) => [k, v.trim()]));
+  const themes = {
+    light: [css.match(/:root\s*\{([^}]+)\}/)[1], css.match(/\.canvas-root\[data-theme="light"\]\s*\{([^}]+)\}/)[1]].map(vars),
+    dark: [css.match(/:root\[data-theme="dark"\][^{]*\{([^}]+)\}/)[1], css.match(/:root:not\(\[data-theme="light"\]\)\s*\{([^}]+)\}/)[1]].map(vars),
+  };
+  // The colour each column's number takes, from the rules themselves: plain rows and focused rows.
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => ({ sels: sel.replace(/\/\*[\s\S]*?\*\//g, "").split(",").map(x => x.trim()), body }));
+  const colorOf = sel => {
+    const r = rules.filter(x => x.sels.includes(sel)).at(-1);
+    assert.ok(r, `a rule for ${sel}`);
+    return r.body.match(/(?:^|;)\s*color\s*:\s*var\(--([\w-]+)\)/)[1];
+  };
+  const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgba = s => { const m = s.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([.\d]+))?\)/); return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]]; };
+  const over = (fg, a, bg) => [0, 1, 2].map(i => fg[i] * a + bg[i] * (1 - a));
+  const lum = c => { const f = x => { const s = x / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const pct = sel => +rules.filter(x => x.sels.includes(sel)).at(-1).body.match(/var\(--hlc\) (\d+)%/)[1] / 100;
+  const tint = pct(".canvas-root .ln.diff-ln.hl .no-b"), wash = pct(".canvas-root .ln.hl");
+  const palette = JSON.parse(readFileSync(join(ROOT, "core/lib/render.mjs"), "utf8").match(/const PALETTE = (\[\[.*?\]\]);/)[1]);
+  for (const [name, [v, again], pick] of [["light", themes.light, 0], ["dark", themes.dark, 1]]) {
+    const base = hex(v["code-bg"]), add = over(rgba(v["added-bg"]).slice(0, 3), rgba(v["added-bg"])[3], base), del = over(rgba(v["removed-bg"]).slice(0, 3), rgba(v["removed-bg"])[3], base);
+    const authors = [...palette.map(p => p[pick]), v.explain, v.code, v.pin].map(hex);
+    for (const col of ["no-b", "no-h"]) {
+      const plain = colorOf(`.canvas-root .ln.diff-ln .${col}::before`), focus = colorOf(`.canvas-root .ln.diff-ln.hl .${col}::before`);
+      for (const k of [plain, focus]) assert.equal(again[k] ?? v[k], v[k], `${name}: --${k} is the same in both ${name} blocks`);
+      const cases = [["plain", plain, base], ["added", plain, add], ["removed", plain, del]];
+      for (const a of authors) cases.push(["focused context", focus, over(a, tint, over(a, wash, base))], ["focused added", focus, over(a, tint, add)], ["focused removed", focus, over(a, tint, del)]);
+      for (const [row, k, bg] of cases) {
+        const r = ratio(hex(v[k]), bg);
+        assert.ok(r >= 4.5, `${name} .${col} on a ${row} row (--${k} ${v[k]}): ${r.toFixed(2)} < 4.5`);
+      }
+    }
+  }
+});

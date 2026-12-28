@@ -5,7 +5,7 @@
   --removed-bg: rgba(248,81,73,.12); --removed-bar: #cf222e;
   --kw: #b61d28; --str: #0a3069; --com: #57606a; --num: #0550ae; --fn: #6d3cc8; --cls: #953800; --bi: #0550ae; --self: #953800; --dec: #6d3cc8;
   --tag: #116329; --attr: #0550ae; --var: #953800;
-  --explain: #1a7f37; --code: #57606a;
+  --explain: #1a7f37; --code: #57606a; --diff-no-hl: #424a53;
   --toolbar: rgba(255,255,255,.94); --pin: #d1242f; --mode-copy: #0969da; --mode-pin: #d1242f;
   --tour: #bf8700; --on-tour: #1f2328;
 }
@@ -17,7 +17,7 @@
     --removed-bg: rgba(248,81,73,.18); --removed-bar: #f85149;
     --kw: #ff7b72; --str: #a5d6ff; --com: #8b949e; --num: #79c0ff; --fn: #d2a8ff; --cls: #ffa657; --bi: #79c0ff; --self: #ffa657; --dec: #d2a8ff;
     --tag: #7ee787; --attr: #79c0ff; --var: #ffa657;
-    --explain: #56d364; --code: #8b949e;
+    --explain: #56d364; --code: #8b949e; --diff-no-hl: #c9d1d9;
     --toolbar: rgba(22,27,34,.94); --pin: #ff7b72; --mode-copy: #58a6ff; --mode-pin: #ff7b72;
     --tour: #e3b341;
   }
@@ -29,7 +29,7 @@
   --removed-bg: rgba(248,81,73,.18); --removed-bar: #f85149;
   --kw: #ff7b72; --str: #a5d6ff; --com: #8b949e; --num: #79c0ff; --fn: #d2a8ff; --cls: #ffa657; --bi: #79c0ff; --self: #ffa657; --dec: #d2a8ff;
   --tag: #7ee787; --attr: #79c0ff; --var: #ffa657;
-  --explain: #56d364; --code: #8b949e;
+  --explain: #56d364; --code: #8b949e; --diff-no-hl: #c9d1d9;
   --toolbar: rgba(22,27,34,.94); --pin: #ff7b72; --mode-copy: #58a6ff; --mode-pin: #ff7b72;
   --tour: #e3b341;
 }
@@ -40,7 +40,7 @@
   --removed-bg: rgba(248,81,73,.12); --removed-bar: #cf222e;
   --kw: #b61d28; --str: #0a3069; --com: #57606a; --num: #0550ae; --fn: #6d3cc8; --cls: #953800; --bi: #0550ae; --self: #953800; --dec: #6d3cc8;
   --tag: #116329; --attr: #0550ae; --var: #953800;
-  --explain: #1a7f37; --code: #57606a;
+  --explain: #1a7f37; --code: #57606a; --diff-no-hl: #424a53;
   --toolbar: rgba(255,255,255,.94); --pin: #d1242f; --mode-copy: #0969da; --mode-pin: #d1242f;
   --tour: #bf8700; --on-tour: #1f2328;
 }
@@ -337,6 +337,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .canvas-root .ln.diff-ln.hl { box-shadow: inset 7px 0 0 var(--hlc); }
 .canvas-root .ln.diff-ln.hl.ctx { box-shadow: inset 7px 0 0 var(--hlc), inset 0 0 0 9999px color-mix(in srgb, var(--hlc) 15%, transparent); }
 .canvas-root .ln.diff-ln.hl .no-b, .canvas-root .ln.diff-ln.hl .no-h { background: color-mix(in srgb, var(--hlc) 22%, transparent); }
+/* The line numbers of a Diff read at 4.5:1 or more on every row: plain, added, removed, and under the focus tint. */
+.canvas-root .ln.diff-ln .no-b::before, .canvas-root .ln.diff-ln .no-h::before { color: var(--muted); }
+.canvas-root .ln.diff-ln.hl .no-b::before, .canvas-root .ln.diff-ln.hl .no-h::before { color: var(--diff-no-hl); }
 .canvas-root .ln .tags { padding: 0 10px 0 12px; display: flex; gap: 3px; align-items: center; }
 .canvas-root .tag::before { content: attr(data-t); }
 .canvas-root .tag { font: 700 10.5px/16px ui-monospace, Menlo, monospace; color: #fff; padding: 0 5px; border-radius: 4px; background: var(--c); }
