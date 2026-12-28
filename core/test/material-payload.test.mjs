@@ -74,3 +74,10 @@ test("a damaged saved Block address cannot open unchecked code or break the pane
     assert.equal(materialPayload(code(), address(data)).status, "unavailable", JSON.stringify(data));
   }
 });
+
+test("the compiled pure module loads in Node like the other pure modules (core/frontend/state/dist bridge)", async () => {
+  const compiled = await import("../frontend/dist/pure/material-payload.js");
+  const other = address({ expected: { ...provenance, sha: OTHER } });
+  assert.deepEqual(compiled.materialPayload(code(), other), materialPayload(code(), other));
+  assert.deepEqual(compiled.materialPayload(code(), address()), materialPayload(code(), address()));
+});
