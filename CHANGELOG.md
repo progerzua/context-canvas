@@ -6,7 +6,13 @@
 - **Addresses with a side:** `D1:base:121` and `D1:head:121` are two targets for links, tours, arrows and Split; `D1:121` is refused for a Diff block. Edge ids and addresses of code and text are unchanged.
 - **Format 1.1:** a minor extension of `canvas-review/1`, which keeps working unchanged. A Diff block or a side in a `/1` description is refused with a hint to write 1.1; an unknown version names the versions this renderer reads. A new self-contained `canvas-review-1.1.schema.json`; descriptions are checked by the schema of their `format`.
 - **Syntax highlighting** of the full Prism 1.30 catalog at build time; the page receives only checked token data. Unknown languages, lines over 4096 characters and highlighter failures stay plain text.
-- **Reading lock:** static reviews open in Pan with blocks locked; a lock button next to the modes unlocks dragging by the header. The Workspace is unchanged.
+  - **Language:** a code or Diff block without `lang` takes it from its path; `"lang": "text"` keeps it plain; a Text block stays plain unless a language is asked for.
+  - **Diff rows:** each side of a hunk is highlighted on its own, and a context row shows how head reads it.
+  - **Focus:** an arrow's focus on a Diff row is an author bar and a tint on the line numbers, so the green or red of the change stays visible.
+  - **Size, the price of the full catalog:**
+    - the prebuilt `canvas-build.mjs` grows from 444,759 to 1,370,185 bytes;
+    - a page carries its token data: the English Agent Hub example grows from 392,162 to 437,826 bytes (+11.6 %).
+- **Reading lock:** static reviews open in Pan with blocks locked; a lock button next to the modes unlocks dragging by the header. The Workspace is unchanged, including canvases opened inside the offline start pages of `workspace.mjs` and `projects.mjs`.
 - **Copy** keeps empty lines and gives one newline per CRLF line, without numbers or marks.
 - The renderer ZIP now holds both schemas and the full licenses of the bundled jsdiff (BSD-3-Clause) and Prism (MIT).
 - Limits: no side-by-side view; Diff blocks are not supported in a Project or the Workspace (a Project refuses them before writing); a hunk that starts inside a multi-line comment or string is highlighted without the state above it.

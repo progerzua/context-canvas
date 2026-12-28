@@ -78,7 +78,7 @@ Every block has `id` and `kind`, and may have `group`, `width` (`"wide"` or pixe
 - Every block ends up with its exact origin (`origin` in the model): repository, path, `headRef`/`baseRef` as written in the description, and `sha`/`baseSha`, the full commits git confirmed when the code was read (`null` before that). The ranges are the block's lines.
 - `anchor` is an object reserved for stage 2.5, when a range is moved to a new head. It is stored as given and ignored for now.
 - `segments` instead of `lines` gives code that has already been read (`[{ "start", "label"?, "lines": [{ "n", "text", "added"? }] }]`). No source is read for it. This is used for a snapshot, such as the data of an already built page. It is checked to look exactly like read code: `start` ≥ 1, `lines` non-empty with `n` running on from `start` (`start`, `start+1`, …), `text` a string, `added` true/false (default false), and segments in order without overlap.
-- `lang` names the language for highlighting. Without it the language is guessed from the path and known aliases, else the block is plain text. In `canvas-review/1` the listed values are `py`, `md` and `text`; another explicit name is accepted as before, with a warning recommending 1.1. In 1.1 any language name or alias is valid. An unknown language, a line longer than 4096 characters or a highlighter failure shows plain text and never breaks the build or loses text.
+- `lang` names the language for highlighting. Without it the language is guessed from the path and known aliases, else the block is plain text. `"lang": "text"` keeps a block plain whatever its path says. In `canvas-review/1` the listed values are `py`, `md` and `text`; another explicit name is accepted as before, with a warning recommending 1.1. In 1.1 any language name or alias is valid. An unknown language, a line longer than 4096 characters or a highlighter failure shows plain text and never breaks the build or loses text.
 
 ### `text`
 
@@ -95,7 +95,7 @@ Code and text share one way of reading:
 
 On top of either:
 - `lines` picks ranges, `"all"` or nothing means the whole file or text;
-- `lang` is optional: code guesses it from the file name, text defaults to `text`, and setting `"lang": "py"` on a text block highlights it;
+- `lang` is optional: code guesses it from the file name, `"lang": "text"` keeps code plain, text defaults to `text`, and setting `"lang": "py"` on a text block highlights it;
 - `title` replaces the file name in the header.
 
 `content` also works for a `code` block.
@@ -146,7 +146,7 @@ The change of **one pair of files**, shown unified with two numberings (base and
 | `path` / `paths` | git | `path`: the same path on both sides. `paths: { "base", "head" }`: a rename. Exactly one of the two. |
 | `context` | git | Lines of context around each change, default 3, `0` allowed. |
 | `select` | both | `[{ "side": "base" | "head", "from", "to" }]`: show only the hunks that meet these lines of that side. Whole hunks, each once, in order. A selection that meets no hunk is an error naming the hunks there are; no neighbouring hunk stands in. Without `select` every hunk of the pair is shown. |
-| `title`, `lang`, `note` | both | As for code. The language comes from `lang`, else from the path. |
+| `title`, `lang`, `note` | both | As for code. The language comes from `lang`, else from the path; `"lang": "text"` keeps the block plain. |
 
 **Numbering.** Git's convention: `baseStart..baseStart+baseLines-1` on base and the same on head. A side with no lines in a hunk (`baseLines: 0`) gives the line after which the other side's lines go, `0` at the start of the file. Each side's numbers run on in its hunk without a gap, hunks are in order without overlap, every row has at least one number, and no number of a side appears twice. Each problem is reported with its place, for example `blocks[1] (D2).hunks[0]: "baseLines" is 9, but the rows have 7 base lines`.
 
