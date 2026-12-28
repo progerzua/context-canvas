@@ -10,8 +10,13 @@ import { FORMAT, loadReview } from "../lib/describe.mjs";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = file => JSON.parse(readFileSync(file, "utf8"));
 const schema = read(join(root, "schemas/canvas-review-1.schema.json"));
+const schema11 = read(join(root, "schemas/canvas-review-1.1.schema.json"));
 const ajv = new Ajv2020({ strict: true });
 const validate = ajv.compile(schema);
+const validate11 = ajv.compile(schema11);
+// The schema a description is checked against is chosen by its "format", never by "$schema".
+const byFormat = { "canvas-review/1": validate, "canvas-review/1.1": validate11 };
+const validFor = raw => { const v = byFormat[raw.format]; return Boolean(v && v(raw)); };
 const valid = raw => assert.ok(validate(raw), ajv.errorsText(validate.errors));
 const minimal = { format: FORMAT, id: "first", blocks: [{ kind: "text", id: "T1", content: "log" }] };
 
@@ -26,9 +31,12 @@ function* reviews(dir) {
 test("every shipped review, including frozen Agent Hub, matches the offline schema and loader", () => {
   const files = [...reviews(join(root, "examples")), ...reviews(join(root, "core/test/fixtures"))];
   assert.ok(files.includes(join(root, "examples/agent-hub/review.json")));
+  assert.ok(files.includes(join(root, "core/test/fixtures/diff-pair/review.json")), "the 1.1 reference pair is shipped too");
   for (const file of files) {
     const raw = read(file);
-    valid(raw);
+    const v = byFormat[raw.format];
+    assert.ok(v, `${file}: a format this renderer reads`);
+    assert.ok(v(raw), `${file}: ${ajv.errorsText(v.errors)}`);
     const loaded = loadReview(file);
     assert.deepEqual(loaded.errors, [], file);
     assert.equal(loaded.model.review.id, raw.id);
@@ -117,4 +125,38 @@ test("the authoring schema catches noncanonical input the v1 loader historically
     assert.deepEqual(loadReview(raw).errors, []);
     assert.equal(validate(raw), false, JSON.stringify(raw));
   }
+});
+
+test("the 1 schema keeps its name, $id and contract; 1.1 is self-contained with its own $id", () => {
+  assert.equal(schema.$id, "https://raw.githubusercontent.com/progerzua/context-canvas/main/schemas/canvas-review-1.schema.json");
+  assert.equal(schema.properties.format.const, "canvas-review/1");
+  assert.equal(schema11.$id, "https://raw.githubusercontent.com/progerzua/context-canvas/main/schemas/canvas-review-1.1.schema.json");
+  assert.equal(schema11.$schema, "https://json-schema.org/draft/2020-12/schema");
+  assert.equal(schema11.properties.format.const, "canvas-review/1.1");
+  const refs = JSON.stringify(schema11).match(/"\$ref":"[^"]*"/g);
+  assert.ok(refs.every(r => r.startsWith('"$ref":"#/')), "no reference outside the file");
+});
+
+test("the version matrix through the schemas: each format by its own schema", () => {
+  const frozen = { id: "D1", kind: "diff", base: { path: "a.py" }, head: { path: "a.py" }, hunks: [{ baseStart: 1, baseLines: 1, headStart: 1, headLines: 1, rows: [{ base: 1, head: null, text: "x" }, { base: null, head: 1, text: "y" }] }] };
+  const git = { id: "D2", kind: "diff", source: "main", path: "a.py", context: 0, select: [{ side: "base", from: 1, to: 1 }] };
+  const rename = { id: "D3", kind: "diff", paths: { base: "a.py", head: "b.py" } };
+  const sides = { id: "Q1", kind: "comment", author: "a", html: "", refs: [["D1:base:1", "was"], "D1:head:1"] };
+  const doc = (format, blocks, more = {}) => ({ format, id: "m", authors: { a: "A" }, sources: { main: { repo: ".", base: "v1", head: "v2" } }, blocks, ...more });
+  // /1 as before; the same /1 description as /1.1
+  assert.ok(validFor(minimal));
+  assert.ok(validFor({ ...minimal, format: "canvas-review/1.1" }));
+  // Diff and sides: 1.1 only
+  assert.ok(validFor(doc("canvas-review/1.1", [frozen, git, rename, sides])), ajv.errorsText(validate11.errors));
+  for (const blocks of [[frozen], [git], [rename], [{ id: "C1", kind: "text", content: "x" }, sides]]) assert.equal(validFor(doc("canvas-review/1", blocks)), false, JSON.stringify(blocks[0]));
+  assert.ok(validFor(doc("canvas-review/1.1", [frozen], { tours: [{ id: "t", steps: [{ focus: ["D1:head:1"], caption: "x" }] }], arrange: { columns: [["D1"]], near: { D1: "D1:base:1" } } })));
+  // one input form at a time
+  for (const bad of [{ ...frozen, path: "a.py" }, { ...git, hunks: [] }, { ...git, paths: { base: "a", head: "b" } }, { ...frozen, base: undefined }, { ...rename, paths: { base: "a" } }, { ...git, context: -1 }, { ...git, select: [{ side: "left", from: 1, to: 1 }] }]) {
+    assert.equal(validFor(doc("canvas-review/1.1", [JSON.parse(JSON.stringify(bad))])), false, JSON.stringify(bad));
+  }
+  assert.equal(validFor(doc("canvas-review/1.1", [{ ...frozen, hunks: [{ ...frozen.hunks[0], rows: [{ base: 1, head: null, text: "a\nb" }] }] }])), false, "a row is one line");
+  // explicit languages beyond py, md and text: 1.1
+  assert.ok(validFor({ ...minimal, format: "canvas-review/1.1", blocks: [{ kind: "code", id: "C1", content: "x", lang: "javascript" }] }));
+  // an unknown version: neither schema
+  assert.equal(validFor({ ...minimal, format: "canvas-review/2" }), false);
 });

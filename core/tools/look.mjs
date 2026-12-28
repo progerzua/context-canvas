@@ -18,6 +18,7 @@ import { statSync, mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildReview, writeOut } from "../lib/build.mjs";
 import { launch, connect, settled, sleep, WORK } from "./cdp.mjs";
+import { readReference } from "../state/dist/address.js";
 
 const argv = process.argv.slice(2);
 const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
@@ -108,10 +109,10 @@ try {
     // the top of a whole target block (the same anchors the page uses). Large drift means too many
     // blocks near one column for the room its lines give; the author can spread them over other columns.
     if (await ev("!!DATA.arrange")) {
-      const drift = await ev("DATA.arrange.near.filter(n => els[n.id]).map(n => ({ id: n.id, near: n.block + (n.a !== undefined ? ':' + n.a : ''), drift: Math.round(n.a === undefined ? pos[n.id].y - pos[n.block].y : pos[n.id].y + H(n.id) / 2 - targetY({ block: n.block, a: n.a, b: n.b })) }))");
+      const drift = await ev("DATA.arrange.near.filter(n => els[n.id]).map(n => ({ id: n.id, block: n.block, near: n.block + (n.a !== undefined ? ':' + n.a : ''), drift: Math.round(n.a === undefined ? pos[n.id].y - pos[n.block].y : pos[n.id].y + H(n.id) / 2 - targetY({ block: n.block, a: n.a, b: n.b })) }))");
       const far = drift.filter(d => Math.abs(d.drift) > 900).sort((a, b) => Math.abs(b.drift) - Math.abs(a.drift));
       const lanes = {};
-      for (const d of drift) (lanes[d.near.split(":")[0]] ||= []).push(d.id);
+      for (const d of drift) (lanes[d.block] ||= []).push(d.id);
       summary.nearDrift = { blocks: drift.length, moreThanAScreen: far.length, worst: far.slice(0, 5), crowdedTargets: Object.entries(lanes).filter(([, v]) => v.length >= 6).map(([k, v]) => ({ target: k, near: v.length })) };
     }
     summary.pictures = [await shot("overview.png")];
@@ -120,14 +121,18 @@ try {
     const R = id => ev(`(() => { const r = rectOf(${JSON.stringify(id)}); return r; })()`);
     const me = await R(focus);
     const pictures = [await showRect(`focus-${focus}.png`, me, 1)];
-    const outgoing = geo.links.filter(l => l.from === focus && (!only || only.has(l.to.split(":")[0]))), incoming = geo.links.filter(l => l.to.split(":")[0] === focus);
+    // A link's target as the address grammar reads it ("C1:8-9", "ns/C1", "D1:base:121"), never split by hand.
+    const blockOf = to => readReference(to)?.block ?? to;
+    const outgoing = geo.links.filter(l => l.from === focus && (!only || only.has(blockOf(l.to)))), incoming = geo.links.filter(l => blockOf(l.to) === focus);
     const detail = [], lineRects = [];
     for (const l of outgoing) {
-      const [blk, range] = l.to.split(":");
+      const w = readReference(l.to), blk = w?.block ?? l.to;
       let r = await R(blk);
-      if (range) {
+      // Lines of one numbering are framed by their rows; a Diff side's lines frame the whole block until the page
+      // finds rows by side (data-row), not by data-line.
+      if (w && w.a !== undefined && !w.side) {
         // The linked lines with about eight lines of context above and below, at scale 1.
-        const [a, b] = range.split("-").map(Number);
+        const a = w.a, b = w.b;
         const box = await ev(`(() => { const A = lineBox(${JSON.stringify(blk)}, ${a}), B = lineBox(${JSON.stringify(blk)}, ${b || a}); return { top: A.top, bottom: B.top + B.h, line: A.h }; })()`);
         // Keep the block's header (its id and file) in the picture when the lines are near the top.
         const top = box.top < 30 * box.line ? 0 : box.top - 8 * box.line;

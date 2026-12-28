@@ -12,7 +12,7 @@ export interface LinesReference {
     a: number;
     b: number;
 }
-/** Lines of one side of a side-aware block. Internal only (no syntax yet). */
+/** Lines of one side of a Diff block: base and head are numbered apart, a ≤ b on that side. */
 export interface SideLinesReference {
     kind: "side-lines";
     block: Gid;
@@ -20,9 +20,9 @@ export interface SideLinesReference {
     a: number;
     b: number;
 }
-/** What the written syntax can say. */
+/** A whole block or lines of one numbering (Code, Text): what canvas-review/1 can say. */
 export type BlockReference = WholeReference | LinesReference;
-/** Every address the core knows, the internal side-aware one included. */
+/** Every address the core knows, the side-aware one of a Diff block included. */
 export type AnyReference = BlockReference | SideLinesReference;
 /**
  * How a kind of block numbers its lines. none: no lines (explain, comment). lines: one numbering (code, text).
@@ -35,8 +35,8 @@ export type ReferenceFor<M extends LineModel> = M extends "lines" ? WholeReferen
 export declare const NS_SRC = "[a-z][a-z0-9_-]*";
 export declare const ID_SRC = "[A-Z]\\d+";
 export declare const GID_SRC = "(?:[a-z][a-z0-9_-]*\\/)?[A-Z]\\d+";
-/** A line suffix as written after the id: ":10" or ":10-12" (digits as written, leading zeros included). */
-export declare const LINES_SRC = ":\\d+(?:-\\d+)?";
+/** A line suffix as written after the id: ":10", ":10-12", ":base:10", ":head:10-12" (digits as written). */
+export declare const LINES_SRC = ":(?:(?:base|head):)?\\d+(?:-\\d+)?";
 /**
  * An address as written, before any check of its range: the old { block, ns?, a?, b? } shape that the build and
  * its callers have always used (a reversed range still reads; the caller reports it). Null when it is no address.
@@ -45,6 +45,7 @@ export declare const LINES_SRC = ":\\d+(?:-\\d+)?";
 export interface WrittenReference {
     block: Gid;
     ns?: string;
+    side?: Side;
     a?: number;
     b?: number;
 }
@@ -54,34 +55,43 @@ export declare function readExactReference(text: string): WrittenReference | nul
 export type ParseError = "syntax" | "reversed";
 export type Parsed = {
     ok: true;
-    ref: BlockReference;
+    ref: AnyReference;
 } | {
     ok: false;
     error: ParseError;
 };
-/** A written address as the model: whole or lines, with a ≤ b. */
+/** A written address as the model: whole, lines or side-lines, with a ≤ b. */
 export declare function parseReference(text: unknown): Parsed;
 /** The model of a written address (readReference's shape, or a tour tuple), with a ≤ b. */
 export declare function fromWritten(w: WrittenReference): Parsed;
-/** The canonical text of an address: "C3", "C3:10", "C3:10-12", "ns/C3:…". Equal addresses have equal text. */
-export declare function formatReference(ref: BlockReference): string;
-/** The canonical text of an address written in the old shape (a, b both or neither). */
+/** The canonical text of an address: "C3", "C3:10", "C3:10-12", "D1:base:121", "ns/C3:…". Equal addresses, equal text. */
+export declare function formatReference(ref: AnyReference): string;
+/** The canonical text of an address written in the old shape (a, b both or neither; side when it has one). */
 export declare function formatWritten(w: {
     block: Gid;
+    side?: Side | undefined;
     a?: number | undefined;
     b?: number | undefined;
 }): string;
+/** The model of an address in the old shape, whatever its range order (the checks that report order come first). */
+export declare function asReference(w: {
+    block: Gid;
+    side?: Side | undefined;
+    a?: number | undefined;
+    b?: number | undefined;
+}): AnyReference;
 /** The namespace of a gid ("" for the project's own blocks), and its local id. */
 export declare function splitGid(gid: Gid): {
     ns: string;
     id: string;
 };
 /** A local address of a namespace's review as the project sees it: "C1:8" in "money" → "money/C1:8". */
-export declare function qualify(ref: BlockReference, ns: string): BlockReference;
-/** A range in an edge id: always "a-b", one line as "13-13" (the format of linkId). */
+export declare function qualify<R extends AnyReference>(ref: R, ns: string): R;
+/** A range in an edge id: always "a-b", one line as "13-13"; a Diff side before it, "base:121-121" (linkId). */
 export declare const rangeKey: (r: {
     a: number;
     b: number;
+    side?: Side | null | undefined;
 }) => string;
 /** A range as a reader sees it on a chip or an arrow end: "8" or "8–9". */
 export declare const rangeLabel: (r: {
@@ -90,11 +100,11 @@ export declare const rangeLabel: (r: {
 }) => string;
 /** A focus entry as a description may write it: an address string, or the prototype's ["C3", 10, 12]. */
 export declare function readFocus(entry: unknown): WrittenReference | null;
-/** A focus entry as the page data carries it: a gid for a whole block, [gid, a, b] for lines. */
-export type FocusEntry = string | [string, number, number];
-export declare function toFocusEntry(ref: Pick<WrittenReference, "block" | "a" | "b">): FocusEntry;
+/** A focus entry as the page data carries it: a gid for a whole block, [gid, a, b] for lines, [gid, side, a, b] for Diff lines. */
+export type FocusEntry = string | [string, number, number] | [string, Side, number, number];
+export declare function toFocusEntry(ref: Pick<WrittenReference, "block" | "side" | "a" | "b">): FocusEntry;
 /** The page data's focus entry back as an address (the data is already checked; nothing is parsed). */
-export declare function fromFocusEntry(entry: FocusEntry): BlockReference;
+export declare function fromFocusEntry(entry: FocusEntry): AnyReference;
 /**
  * One mark found in a body, in the order of the text. inline: [[…]] (label: the text after "|", undefined when
  * none). see: [[see:…]]. markup: data-ref="…" written as page markup. bid: <i class="bid">…</i>. text: what names

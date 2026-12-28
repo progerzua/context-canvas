@@ -1,6 +1,7 @@
 import type { CollectionRef, StepAddress } from "./collection.js";
 import type { BlockAddress, LineRange, ReadingSource } from "./reading.js";
 import type { ProvenanceIndex, ReadingView } from "./sequence.js";
+import type { Side } from "./address.js";
 /**
  * How the author wrote a link. refs: the block's list of links. inline: [[C3:10-12|text]] or [[C3]] in its text.
  * markup: data-ref="C3:10-12" written as page markup. see: [[see:C3]] or <i class="bid">C3</i>, a chip with no
@@ -17,6 +18,8 @@ export interface LinkInput {
     to: string;
     a?: number;
     b?: number;
+    /** The side of a Diff block's lines ("base" or "head"); absent for one numbering. */
+    side?: Side;
     label: string;
     origin: LinkOrigin;
 }
@@ -34,6 +37,8 @@ export interface Link {
     from: string;
     to: string;
     range: LineRange | null;
+    /** The side of a Diff block's lines; absent for one numbering. Part of the id: base 121 and head 121 are two links. */
+    side?: Side;
     labels: string[];
     origins: LinkOrigin[];
     navOnly: boolean;
@@ -187,8 +192,8 @@ export type PeekAction = {
 } | {
     kind: "reconcile";
 };
-/** The id of an edge: "<from>→<to>" or "<from>→<to>:<a>-<b>". */
-export declare const linkId: (from: string, to: string, range: LineRange | null) => string;
+/** The id of an edge: "<from>→<to>", "<from>→<to>:<a>-<b>", or for a Diff side "<from>→<to>:<side>:<a>-<b>". */
+export declare const linkId: (from: string, to: string, range: LineRange | null, side?: Side | null) => string;
 /**
  * The links of a Project from what its authors wrote (PageData.links), once per catalog. blocks: every gid of
  * the Project, in its order (the order of backlinks, and how a missing end is told). The input is not changed.

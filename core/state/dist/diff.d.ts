@@ -1,4 +1,4 @@
-import type { Side } from "./address.js";
+import type { AnyReference, FitError, LineModel, Side } from "./address.js";
 export type { Side };
 /** One side of a frozen pair. sha: a full commit SHA if the author knows it (supplied, not verified). */
 export interface DiffSideInput {
@@ -143,3 +143,67 @@ export type Token = readonly [cls: TokenClass, text: string];
 export type TokenLine = readonly Token[];
 /** Whether tokens are a faithful split of a text into allowed classes (what the page may trust). */
 export declare function tokensFit(tokens: readonly (readonly [string, string])[], text: string): tokens is TokenLine;
+/** A problem with a Diff block: where (relative to the block, "" for the block itself) and what, in plain words. */
+export interface DiffProblem {
+    where: string;
+    message: string;
+}
+/**
+ * A pair as an input gives it, before checks: the sides (null when missing) and the hunks as numbered by Git. The
+ * Git adapter fills this from git diff; a frozen block from its own fields. Both go through normalizeDiff.
+ */
+export interface DiffPairInput {
+    origin: "git" | "frozen";
+    base: DiffSideInput | null;
+    head: DiffSideInput | null;
+    hunks: unknown;
+}
+/**
+ * Check a pair and give its normalized model, or every problem found. Rules (both inputs): each hunk's counts match
+ * its rows; each side's numbers run on from its start without a gap; hunks are in order and do not overlap; numbers
+ * are ≥ 1 and every row has at least one; no (side, number) twice; a missing side has no numbers. select keeps the
+ * whole hunks that meet the given lines of a side, each once, in order; a selection that meets no hunk is a problem
+ * (no neighbour stands in). Statuses: add, delete, rename (other path), mode (only the mode changed), modify.
+ * A pair with no hunks and no change of path or mode is a problem: there is nothing to show.
+ */
+export declare function normalizeDiff(pair: DiffPairInput, select?: unknown): {
+    model: DiffModel | null;
+    problems: DiffProblem[];
+};
+/** The rows of a Code or Text block: one per shown line, rowId "n<line>", address (null, line). */
+export declare function rowsOfLines(segments: readonly {
+    lines: readonly {
+        n: number;
+        text: string;
+        added?: boolean;
+    }[];
+}[]): VisibleRow[];
+/** The rows of a Diff block, hunk after hunk: a context row has two addresses, base and head. */
+export declare function rowsOfDiff(model: Pick<DiffModel, "hunks">): VisibleRow[];
+/** The index of a block's visible rows: (side, n) → rowId by lineKey, and each row's place in the block. */
+export interface RowIndex {
+    block: string;
+    model: LineModel;
+    rows: ReadonlyMap<string, string>;
+    order: ReadonlyMap<string, number>;
+}
+export declare function indexRows(block: string, model: LineModel, rows: readonly VisibleRow[]): RowIndex;
+/**
+ * The rows an address names in a block, in the block's order, or why not. Every number of the range must be shown
+ * on its side (no gap is bridged, no neighbour stands in). A whole block names no particular row. A context row named
+ * by base and by head is one row; base 121–122 skips the head lines added between them.
+ */
+export type Resolution = {
+    ok: true;
+    rows: string[];
+} | {
+    ok: false;
+    reason: FitError;
+} | {
+    ok: false;
+    reason: "missing";
+    missing: number[];
+};
+export declare function resolveRange(ref: AnyReference, index: RowIndex): Resolution;
+/** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
+export declare function shownRuns(rows: readonly VisibleRow[], side: Side | null): string;
