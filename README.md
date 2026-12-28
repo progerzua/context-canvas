@@ -148,7 +148,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **Versioned edits and batches** | Preview changes together, catch conflicts and restore earlier versions. |
 | **Source View** | Browse any file in the repository, including code outside the blocks selected for review. |
 | **Side-by-side Diff** | Compare two revisions in two columns and switch between versions. The unified Diff block is available now. |
-| **Diff in the Workspace** | Read and import Diff blocks in Projects. Today a Project refuses them before writing anything. |
+| **Diff in the Workspace** | Read and import Diff blocks in Projects. Today a Project refuses them before writing anything, and so do the local Workspace and the projects start page. The offline workspace start page shows a review with Diff blocks as its own static page, and the Sequential and Block views mark a Diff block as unavailable. |
 | **Undo and project history** | Reverse a move or revisit a named checkpoint to compare experiments. |
 | **Minimap and performance profiling** | Find your way around large maps and identify what makes navigation slow. |
 | **Agent terminals** | Point a running agent at a block and see its findings nearby. We’re evaluating xterm.js for the terminal. |

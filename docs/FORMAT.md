@@ -284,6 +284,11 @@ A **Project** is a topic or an engineering task. It owns **blocks** (with stable
 
 **Diff blocks are not supported in a Project yet.** A Project whose own blocks include a Diff, or that imports a review with Diff blocks, is refused when it is loaded, before anything is written: build that review on its own. Imported HTML artifacts (below) are not affected.
 
+Who refuses a review with Diff blocks, and who shows it:
+- **Refuse it before writing:** a Project, whether it imports the review or owns a Diff block. So do the local Workspace server and the projects start page (`core/projects.mjs`), which load Projects.
+- **Show it as built:** the offline workspace start page (`core/workspace.mjs`). It frames each review's own static page, so Diff blocks, side links and copy work there as on the page itself, without the lock.
+- **Mark it unavailable:** the Workspace's Sequential and Block views. A Diff block that reaches them shows "Diff-блоки у Workspace ще не підтримуються", never empty code.
+
 ```json
 {
   "format": "canvas-project/1",
