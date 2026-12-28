@@ -408,6 +408,23 @@ export function resolveRange(ref: AnyReference, index: RowIndex): Resolution {
   return { ok: true, rows: [...rows].sort((x, y) => index.order.get(x)! - index.order.get(y)!) };
 }
 
+/**
+ * How many lines of each side lie between two shown hunks, for the label of the gap. Git numbers a side with no lines
+ * in a hunk by the line it comes after, so a side's last shown line is start + lines - 1, or start when it has none;
+ * and the next hunk begins after line start - 1, or after start when it has none on that side.
+ */
+export function skippedBetween(
+  prev: { baseStart: number; baseLines: number; headStart: number; headLines: number },
+  next: { baseStart: number; baseLines: number; headStart: number; headLines: number },
+): { base: number; head: number } {
+  const last = (start: number, lines: number): number => (lines > 0 ? start + lines - 1 : start);
+  const before = (start: number, lines: number): number => (lines > 0 ? start - 1 : start);
+  return {
+    base: Math.max(0, before(next.baseStart, next.baseLines) - last(prev.baseStart, prev.baseLines)),
+    head: Math.max(0, before(next.headStart, next.headLines) - last(prev.headStart, prev.headLines)),
+  };
+}
+
 /** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
 export function shownRuns(rows: readonly VisibleRow[], side: Side | null): string {
   const ns = rows.flatMap(r => r.addresses.filter(a => a.side === side).map(a => a.n)).sort((a, b) => a - b);

@@ -5,6 +5,7 @@ import { escHtml, highlight, renderTokensHtml, stripTrailingCr } from "./pure/hi
 import { scopeSvgIds } from "./pure/svg.js";
 import { linesIn, refChips, tagsFor } from "./line-locator.js";
 import { tagMarkup } from "./pure/targets.js";
+import { skippedBetween } from "../state/dist/diff.js";
 import type { BlockData, DiffBlockData, DiffRowData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
 
 export interface CanvasDomRefs {
@@ -394,11 +395,7 @@ function renderDiffBlockHtml(
           : `⋯ пропущено до base ${h.baseStart} / head ${h.headStart}`;
         src += `<div class="seglabel" data-t="${escHtml(label)}"></div>`;
       } else if (hi > 0) {
-        const prev = b.hunks[hi - 1]!;
-        const prevBEnd = prev.baseStart + prev.baseLines;
-        const prevHEnd = prev.headStart + prev.headLines;
-        const bSkip = Math.max(0, h.baseStart - prevBEnd);
-        const hSkip = Math.max(0, h.headStart - prevHEnd);
+        const { base: bSkip, head: hSkip } = skippedBetween(b.hunks[hi - 1]!, h);
         const label = english
           ? `⋯ omitted (base +${bSkip}, head +${hSkip} → base ${h.baseStart}, head ${h.headStart})`
           : `⋯ пропущено (base +${bSkip}, head +${hSkip} → base ${h.baseStart}, head ${h.headStart})`;

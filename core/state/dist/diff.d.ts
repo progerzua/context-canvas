@@ -205,5 +205,24 @@ export type Resolution = {
     missing: number[];
 };
 export declare function resolveRange(ref: AnyReference, index: RowIndex): Resolution;
+/**
+ * How many lines of each side lie between two shown hunks, for the label of the gap. Git numbers a side with no lines
+ * in a hunk by the line it comes after, so a side's last shown line is start + lines - 1, or start when it has none;
+ * and the next hunk begins after line start - 1, or after start when it has none on that side.
+ */
+export declare function skippedBetween(prev: {
+    baseStart: number;
+    baseLines: number;
+    headStart: number;
+    headLines: number;
+}, next: {
+    baseStart: number;
+    baseLines: number;
+    headStart: number;
+    headLines: number;
+}): {
+    base: number;
+    head: number;
+};
 /** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
 export declare function shownRuns(rows: readonly VisibleRow[], side: Side | null): string;
