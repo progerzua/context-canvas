@@ -13,5 +13,5 @@
     "lib": ["ES2022"],
     "types": []
   },
-  "files": ["commands.ts", "collection.ts", "reading.ts", "sequence.ts", "links.ts"]
+  "files": ["commands.ts", "collection.ts", "reading.ts", "sequence.ts", "links.ts", "address.ts"]
 }
