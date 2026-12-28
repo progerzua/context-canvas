@@ -72,7 +72,7 @@ test("in a description, git problems are build errors at the block; select misse
 
 test("the git call pins what a user's configuration could change, and names paths as arguments", () => {
   for (const a of ["--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", "-M", "--diff-algorithm=myers", "--no-relative"]) assert.ok(DIFF_ARGS.includes(a), a);
-  assert.deepEqual(DIFF_ARGS.slice(0, 3), ["-c", "core.quotepath=false", "diff"]);
+  assert.deepEqual(DIFF_ARGS.slice(0, 4), ["--literal-pathspecs", "-c", "core.quotepath=false", "diff"]);
   // A path with a space and Unicode reaches git as one argument.
   assert.equal(model({ base: "docs/нотатки план.md", head: "docs/нотатки план.md" }, 3).base.path, "docs/нотатки план.md");
 });

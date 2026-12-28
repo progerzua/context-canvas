@@ -8,10 +8,11 @@ import { parsePatch } from "diff";
 /**
  * git diff, made independent of the user's configuration: no color, no external diff or textconv, fixed prefixes,
  * paths as UTF-8, renames found, and the algorithm, heuristic, hunk merging and relative paths pinned so that the
- * hunks are the same on every machine. The arguments go to git as they are; no shell is involved.
+ * hunks are the same on every machine. The arguments go to git as they are; no shell is involved, and a path is
+ * always the path itself, never a pattern (item[1].py is not item1.py).
  */
 export const DIFF_ARGS = [
-  "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
+  "--literal-pathspecs", "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv",
   "--src-prefix=a/", "--dst-prefix=b/", "-M", "--diff-algorithm=myers", "--indent-heuristic", "--inter-hunk-context=0", "--no-relative",
 ];
 

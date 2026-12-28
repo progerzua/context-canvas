@@ -65,3 +65,26 @@ test("one path: its own change, and an unchanged path has nothing to show", () =
   assert.deepEqual(texts(read({ base: "a.py", head: "a.py" }).pair), ["1:- A old", "-:1 A new"]);
   assert.match(read({ base: "b.py", head: "b.py" }).error, /^"b\.py" has no change between base/);
 });
+
+test("a path is the path itself, never a pattern: [ ] * ? and spaces", () => {
+  // item[1].py is unchanged; as a pattern it would match item1.py, which changed. Likewise q?.py / qa.py, st*r.py / stXr.py.
+  for (const p of ["item[1].py", "q?.py", "st*r.py"]) {
+    const r = read({ base: p, head: p });
+    assert.equal(r.pair, undefined, p);
+    assert.match(r.error, new RegExp(`^"${p.replace(/[[\]*?.]/g, "\\$&")}" has no change between base`), p);
+  }
+  assert.deepEqual(texts(read({ base: "sp ace.py", head: "sp ace.py" }).pair), ["1:- x", "-:1 y"]);
+  assert.deepEqual(texts(read({ base: "item1.py", head: "item1.py" }).pair), ["1:- before", "-:1 after"]);
+});
+
+test("Code added marks: a code block at item[1].py gets none of item1.py's added lines", async () => {
+  const { buildReview } = await import("../lib/build.mjs");
+  const review = { format: "canvas-review/1.1", id: "lit", sources: { main: { repo: R.repo, base: R.baseSha, head: R.headSha } },
+    blocks: [{ id: "C1", kind: "code", path: "item[1].py", lines: "all" }, { id: "C2", kind: "code", path: "item1.py", lines: "all" }, { id: "C3", kind: "code", path: "q?.py", lines: "all" }] };
+  const r = buildReview(review, { baseDir: R.repo });
+  assert.deepEqual(r.errors, []);
+  const added = id => r.data.blocks.find(b => b.id === id).segments.flatMap(s => s.lines).filter(l => l.added).map(l => l.n);
+  assert.deepEqual(added("C1"), [], "item[1].py did not change");
+  assert.deepEqual(added("C3"), [], "q?.py did not change");
+  assert.deepEqual(added("C2"), [1], "item1.py did");
+});

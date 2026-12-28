@@ -152,7 +152,7 @@ The change of **one pair of files**, shown unified with two numberings (base and
 
 **Statuses.** `add` (no base), `delete` (no head), `modify`, `rename` (another path, with or without changed lines) and `mode` (only the file mode changed). A pure rename and a mode-only change have no rows: the page shows what changed in the file's metadata. A binary file and a pair without any textual change are build errors; no rows are invented.
 
-**Git reading.** Both refs are resolved once to full commits before anything is read; content never comes from a checkout. The builder runs `git diff` with color, external diff and textconv off, fixed `a/`/`b/` prefixes, UTF-8 paths, rename detection, a fixed diff algorithm and hunk merging, and paths as plain arguments (no shell). A rename Git does not pair (too little in common) is read as the two files' versions. Arbitrary `.diff` files are not an input.
+**Git reading.** Both refs are resolved once to full commits before anything is read; content never comes from a checkout. The builder runs `git diff` with color, external diff and textconv off, fixed `a/`/`b/` prefixes, UTF-8 paths, rename detection, a fixed diff algorithm and hunk merging, and paths as plain arguments (no shell), each taken literally, never as a pattern. A rename Git does not pair (too little in common) is read as the two files' versions. Arbitrary `.diff` files are not an input.
 
 **Highlighting.** Each side is highlighted on its own, within a whole hunk, and the state resets at a gap between hunks. A context line takes its head highlighting. A hunk that starts inside a multi-line comment or string has no state from above its start, so its first lines may be coloured as code.
 

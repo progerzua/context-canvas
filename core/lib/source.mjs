@@ -85,7 +85,8 @@ export function resolveModel(model, opts = {}) {
         if (!base) return new Set();
         if (diffCache.has(p)) return diffCache.get(p);
         const set = new Set();
-        for (const m of git("diff", "-U0", "--no-color", `${base}..${head}`, "--", p).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
+        // The path itself, never a pattern: item[1].py must not take the added lines of item1.py.
+        for (const m of git("--literal-pathspecs", "diff", "-U0", "--no-color", `${base}..${head}`, "--", p).matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)) {
           const start = +m[1], count = m[2] === undefined ? 1 : +m[2];
           for (let i = 0; i < count; i++) set.add(start + i);
         }
