@@ -79,7 +79,13 @@ export function resolveModel(model, opts = {}) {
     if (missedBase) s.baseNote = missedBase;
     const diffCache = new Map();
     ready[s.name] = {
-      read: p => git("show", `${head}:${p}`),
+      // One file: git show of a folder prints its listing, which is never shown as the file's text.
+      read: p => {
+        let type = null;
+        try { type = git("cat-file", "-t", `${head}:${p}`).trim(); } catch {}
+        if (type && type !== "blob") throw Object.assign(new Error(`not a file`), { notFile: type === "tree" ? "a folder" : type === "commit" ? "a submodule" : `a git ${type}` });
+        return git("show", `${head}:${p}`);
+      },
       // Lines of the head version that the change base..head added (or rewrote).
       added: p => {
         if (!base) return new Set();
@@ -107,7 +113,9 @@ export function resolveModel(model, opts = {}) {
     try { text = src.read(b.path); }
     catch (e) {
       const s = model.sources[b.source];
-      const msg = s.type === "git" ? `"${b.path}" does not exist at ${s.head} (${(s.headSha || "").slice(0, 7)}): ${firstLine(e)}` : `"${b.path}" not found in ${s.dir}`;
+      const msg = e.notFile ? `"${b.path}" is ${e.notFile} at ${s.head} (${(s.headSha || "").slice(0, 7)}), not a file: a code block shows one file`
+        : e.code === "EISDIR" ? `"${b.path}" is a folder in ${s.dir}, not a file: a code block shows one file`
+        : s.type === "git" ? `"${b.path}" does not exist at ${s.head} (${(s.headSha || "").slice(0, 7)}): ${firstLine(e)}` : `"${b.path}" not found in ${s.dir}`;
       if (partial) b.unresolved = { reason: "unavailable-address", message: `${b.at}: ${msg}` };
       else err(b.at, msg);
       continue;

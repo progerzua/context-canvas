@@ -103,3 +103,16 @@ test("a folder is not a file: as path, as either side of paths, and when a file 
   assert.equal(r.pair, undefined);
   assert.match(r.error, /^"gone\.py" is a folder at head \(\w{7}\), not a file/);
 });
+
+test("a code block at a folder is refused, never shown as git's listing of it", async () => {
+  const { buildReview } = await import("../lib/build.mjs");
+  const at = (blocks, sources = { main: { repo: R.repo, base: R.baseSha, head: R.headSha } }) =>
+    buildReview({ format: "canvas-review/1.1", id: "folder", sources, blocks }, { baseDir: R.repo });
+  const r = at([{ id: "C1", kind: "code", path: "nested", lines: "all" }]);
+  assert.equal(r.errors.length, 1);
+  assert.match(r.errors[0], /^blocks\[0\] \(C1\): "nested" is a folder at \w+ \(\w{7}\), not a file: a code block shows one file$/);
+  // A file of that folder still reads; so does a folder source, which refuses a folder in the same words.
+  assert.deepEqual(at([{ id: "C1", kind: "code", path: "nested/a", lines: "all" }]).errors, []);
+  const d = at([{ id: "C1", kind: "code", path: "nested", lines: "all" }], { main: { dir: R.repo } });
+  assert.match(d.errors[0], /"nested" is a folder in .*, not a file: a code block shows one file$/);
+});
