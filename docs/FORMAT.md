@@ -1,4 +1,4 @@
-# Review description format · `canvas-review/1`
+# Review description format · `canvas-review/1` and `canvas-review/1.1`
 
 A review is a folder that holds `review.json` and its own files (explanations, images). You build it with
 
@@ -8,7 +8,21 @@ node core/build.mjs <folder or review.json> [--out <dir>] [--check]
 
 `--check` only validates. Any problem stops the build and is reported together with its place in the description, for example `blocks[3] (Q1).refs[0]: points at missing block C9`. Examples: `examples/demo-a/`, `examples/demo-b/`.
 
-See the [Draft 2020-12 schema](../schemas/canvas-review-1.schema.json) and [offline integration guide](INTEGRATION.md). Use `--lang en` for English static controls, or omit it for Ukrainian.
+See the Draft 2020-12 schemas [canvas-review-1](../schemas/canvas-review-1.schema.json) and [canvas-review-1.1](../schemas/canvas-review-1.1.schema.json), and the [offline integration guide](INTEGRATION.md). Use `--lang en` for English static controls, or omit it for Ukrainian.
+
+## Versions: `/1` and `/1.1`
+
+`canvas-review/1.1` is a minor extension of `canvas-review/1`. A 1.1 description may say everything a 1 description says, with the same meaning, and adds [Diff blocks](#diff-canvas-review11) and [side addresses](#links) such as `D1:base:121`.
+
+| Description | beta.3 renderer | beta.4 renderer |
+|---|---|---|
+| `canvas-review/1` | works | works unchanged, the same addresses and ids |
+| `canvas-review/1.1` without Diff | refused (unknown version) | works |
+| `canvas-review/1.1` with Diff and sides | refused | works; checked by the 1.1 schema and `--check` |
+| `canvas-review/1` with a Diff block or a side address | refused | refused with the hint to write `"format": "canvas-review/1.1"`; never ignored |
+| any other version | refused | refused, naming the versions it reads |
+
+**Moving from 1 to 1.1:** change `"format"` to `"canvas-review/1.1"`. Nothing else changes: the same blocks, links, tours and layout give the same page. Move when you need a Diff block, a side address, or an explicit `lang` beyond `py`, `md` and `text` (accepted in 1 with a warning). The schema to check against is chosen by `format`, never by `$schema`.
 
 ## The top level
 
@@ -30,11 +44,11 @@ See the [Draft 2020-12 schema](../schemas/canvas-review-1.schema.json) and [offl
 | Field | Required | Meaning |
 |---|---|---|
 | `$schema` | no | Nonblank editor hint, never fetched by the builder. Omit for beta.2. |
-| `format` | yes | Always `"canvas-review/1"`. |
+| `format` | yes | `"canvas-review/1"`, or `"canvas-review/1.1"` for Diff blocks and side addresses. |
 | `id` | yes | A stable review id, `[a-z][a-z0-9_-]*`. The reader's saved layout and pins are keyed by it, so never change it once a review is shared. |
 | `title` | no | The page title. Defaults to `id`. |
 | `storageKey` | no | The browser storage key prefix. Defaults to `canvas:<id>`. Set it only to keep an existing one. |
-| `sources` | for code from git or a folder | Named sources: git `{ "repo", "base"?, "head" }` or a plain folder `{ "dir" }`. Relative paths resolve from the folder of `review.json`, and `~/` works. `base` and `head` are anything git understands (a SHA, a tag, a branch). Without `base` there are no "added" marks. |
+| `sources` | for code from git or a folder | Named sources: git `{ "repo", "base"?, "head" }` or a plain folder `{ "dir" }`. Relative paths resolve from the folder of `review.json`, and `~/` works. `base` and `head` are anything git understands (a SHA, a tag, a branch); each is resolved once to a full commit. Without `base` there are no "added" marks and no Git Diff blocks. |
 | `authors` | for comments | `key → "Name"` or `{ "name", "color", "legend" }`. `color` is `"#rrggbb"` or `{ "light", "dark" }`. The key becomes a CSS class, so use `[a-z][a-z0-9_-]*`. |
 | `groups` | no | `key → "Title"` or `{ "title", "place" }`. Blocks in a group are placed and moved together. `place` is one of `auto`, `row`, `column`, `left`, `right` (used by the layout, task 4). |
 | `blocks` | yes | See below. |
@@ -48,7 +62,7 @@ Unknown fields are errors everywhere, so a typo never passes silently.
 
 Every block has `id` and `kind`, and may have `group`, `width` (`"wide"` or pixels, 200–2400) and `refs`.
 
-**Ids** match `[A-Z]\d+`, for example `C3` or `E12`. This is what the page's link syntax understands. `P<n>` is reserved for the reader's pins. The letter is free; the prototype's habit (C code, E explanation, Q question, D decision) is a convention only.
+**Ids** match `[A-Z]\d+`, for example `C3` or `E12`. This is what the page's link syntax understands. `P<n>` is reserved for the reader's pins. The letter is free and never decides the kind; the prototype's habit (C code, E explanation, Q question, D decision or diff) is a convention only.
 
 ### `code`
 
@@ -64,7 +78,7 @@ Every block has `id` and `kind`, and may have `group`, `width` (`"wide"` or pixe
 - Every block ends up with its exact origin (`origin` in the model): repository, path, `headRef`/`baseRef` as written in the description, and `sha`/`baseSha`, the full commits git confirmed when the code was read (`null` before that). The ranges are the block's lines.
 - `anchor` is an object reserved for stage 2.5, when a range is moved to a new head. It is stored as given and ignored for now.
 - `segments` instead of `lines` gives code that has already been read (`[{ "start", "label"?, "lines": [{ "n", "text", "added"? }] }]`). No source is read for it. This is used for a snapshot, such as the data of an already built page. It is checked to look exactly like read code: `start` ≥ 1, `lines` non-empty with `n` running on from `start` (`start`, `start+1`, …), `text` a string, `added` true/false (default false), and segments in order without overlap.
-- `lang` is `py`, `md` or `text`, guessed from the file extension.
+- `lang` names the language for highlighting. Without it the language is guessed from the path and known aliases, else the block is plain text. In `canvas-review/1` the listed values are `py`, `md` and `text`; another explicit name is accepted as before, with a warning recommending 1.1. In 1.1 any language name or alias is valid. An unknown language, a line longer than 4096 characters or a highlighter failure shows plain text and never breaks the build or loses text.
 
 ### `text`
 
@@ -93,6 +107,57 @@ On top of either:
 
 The page shows a revision in a block's header only when that block has one.
 
+### `diff` (canvas-review/1.1)
+
+The change of **one pair of files**, shown unified with two numberings (base and head), `−` and `+` marks, colours and a legend. A Diff block is described in one of two ways, never both.
+
+**Frozen**: the hunks are in the description and no Git is read. They are shown as given: the page marks them `frozen · as given`, never as checked by Git.
+
+```json
+{ "id": "D2", "kind": "diff",
+  "base": { "path": "svc/jobs.py", "sha": "<optional full commit>" }, "head": { "path": "svc/jobs.py" },
+  "hunks": [{
+    "baseStart": 120, "baseLines": 3, "headStart": 120, "headLines": 5,
+    "rows": [
+      {"base": 120, "head": 120, "text": "    job.validate()"},
+      {"base": 121, "head": null, "text": "    if not user.can_run(job): raise PermissionError(job.id)"},
+      {"base": null, "head": 121, "text": "    job.start()"},
+      {"base": null, "head": 122, "text": "    audit(job, user)"},
+      {"base": null, "head": 123, "text": "    notify(user)"},
+      {"base": 122, "head": 124, "text": "    return job.id"}
+    ]
+  }] }
+```
+
+**Git**: the change `base..head` of a source, for one path or a renamed pair.
+
+```json
+{ "id": "D1", "kind": "diff", "source": "main", "path": "svc/jobs.py", "context": 3,
+  "select": [{ "side": "base", "from": 121, "to": 121 }] }
+{ "id": "D9", "kind": "diff", "paths": { "base": "svc/before_name.py", "head": "svc/after_name.py" } }
+```
+
+| Field | Form | Meaning |
+|---|---|---|
+| `base`, `head` | frozen | `{ "path", "sha"?, "mode"?, "noNewlineAtEnd"? }`, or `null` for a missing side: a new file has `base: null`, a deleted one `head: null`. `sha` is a full commit supplied by the author (not verified). `noNewlineAtEnd: true` says that side's last line has no newline. |
+| `hunks` | frozen | The hunks in order. Each gives `baseStart`, `baseLines`, `headStart`, `headLines` as Git numbers them, and `rows`. |
+| `rows` | frozen | `{ "base", "head", "text" }`. Both numbers: a context line (base 122 is head 124). Only `base`: a removed line. Only `head`: an added line. A replacement is a removal and an addition. `text` is one line without its `+`/`-`/space; a CRLF line keeps its `\r`. |
+| `source` | git | A git source with `base` and `head`. Optional when there is one source or one called `main`. |
+| `path` / `paths` | git | `path`: the same path on both sides. `paths: { "base", "head" }`: a rename. Exactly one of the two. |
+| `context` | git | Lines of context around each change, default 3, `0` allowed. |
+| `select` | both | `[{ "side": "base" | "head", "from", "to" }]`: show only the hunks that meet these lines of that side. Whole hunks, each once, in order. A selection that meets no hunk is an error naming the hunks there are; no neighbouring hunk stands in. Without `select` every hunk of the pair is shown. |
+| `title`, `lang`, `note` | both | As for code. The language comes from `lang`, else from the path. |
+
+**Numbering.** Git's convention: `baseStart..baseStart+baseLines-1` on base and the same on head. A side with no lines in a hunk (`baseLines: 0`) gives the line after which the other side's lines go, `0` at the start of the file. Each side's numbers run on in its hunk without a gap, hunks are in order without overlap, every row has at least one number, and no number of a side appears twice. Each problem is reported with its place, for example `blocks[1] (D2).hunks[0]: "baseLines" is 9, but the rows have 7 base lines`.
+
+**Statuses.** `add` (no base), `delete` (no head), `modify`, `rename` (another path, with or without changed lines) and `mode` (only the file mode changed). A pure rename and a mode-only change have no rows: the page shows what changed in the file's metadata. A binary file and a pair without any textual change are build errors; no rows are invented.
+
+**Git reading.** Both refs are resolved once to full commits before anything is read; content never comes from a checkout. The builder runs `git diff` with color, external diff and textconv off, fixed `a/`/`b/` prefixes, UTF-8 paths, rename detection, a fixed diff algorithm and hunk merging, and paths as plain arguments (no shell). A rename Git does not pair (too little in common) is read as the two files' versions. Arbitrary `.diff` files are not an input.
+
+**Highlighting.** Each side is highlighted on its own, within a whole hunk, and the state resets at a gap between hunks. A context line takes its head highlighting. A hunk that starts inside a multi-line comment or string has no state from above its start, so its first lines may be coloured as code.
+
+**Copying.** Copy gives the code text only: no numbers, marks, tags or buttons. A CRLF line ends with one newline; tabs, spaces and real empty lines are kept.
+
 ### `explain`
 
 ```json
@@ -117,7 +182,15 @@ There are two ways to write a link, and both draw an arrow, highlight the target
 - `refs` on the block: a list of `["C3:10-12", "text"]` or just `"C3"`. They are shown as the block's list of links.
 - Inside a body (`html` or a file): `[[C3:10-12|text]]` is an inline link, `[[C3]]` links to a whole block, and `[[see:C3]]` is a chip with no arrow.
 
-The target is `ID`, `ID:line` or `ID:from-to`. A line range needs a code block. The build checks that the target block exists, and that every linked line is one the target block actually shows (not merely one that exists in the file).
+The target is `ID`, `ID:line` or `ID:from-to`. A line range needs a code or text block. The build checks that the target block exists, and that every linked line is one the target block actually shows (not merely one that exists in the file).
+
+**Diff addresses** (canvas-review/1.1). A Diff block has two numberings, so a line address names its side:
+
+- `D1` is the whole block;
+- `D1:base:121` and `D1:head:121` are two different lines (in the example, the removed check and the new action), `D1:base:120-122` a range of one side;
+- `D1:121` is refused for a Diff block, with both forms in the message; `C1:121` for code and text is unchanged, and a side on them (`C1:base:3`) is refused.
+
+A context line has two addresses, `D1:base:122` and `D1:head:124`, for one row. A replacement has two targets that never merge: their links, arrows, focus and highlighting stay apart. A side range takes only that side's lines: `D1:base:121-122` skips the head lines added between them. Every number of a range must be shown on its side; a gap is an error naming what the side shows.
 
 ## Tours
 
@@ -127,7 +200,7 @@ The target is `ID`, `ID:line` or `ID:from-to`. A line range needs a code block. 
 ```
 
 - `id` is used in links (`#tour=base&step=2`).
-- `focus` lists blocks or ranges. The prototype's `["C1", 8, 9]` form also works.
+- `focus` lists blocks or ranges, Diff sides included (`"D1:head:121-123"`). The prototype's `["C1", 8, 9]` form also works.
 - `caption` is required, at most three sentences (checked at build time).
 - `note` is an optional remark shown above the caption, for example "the tie between this comment and the lines was our choice".
 
@@ -165,6 +238,7 @@ You say what is read together, and the page computes the coordinates from the me
 - **Where positions come from.** Highest priority first: the reader's own moves (browser storage), then the baked `layout` of the description, then the automatic layout.
   - **Export.** The "Експорт розкладки" button downloads a `layout.json` that `layout` accepts as is.
   - **Reset.** "Скинути розкладку" drops the reader's moves.
+  - **Moving blocks.** A static page opens in Pan ("Рух") with blocks locked: dragging a block's header moves the view. The lock button next to the modes ("🔒 Закріплено" / "🔒 Locked") unlocks them; in Pan you then drag a block by its header, and locking again keeps the positions. The lock belongs to the pane and is not stored: every new pane and every reopened page starts locked. Esc leaves a mode or a tour but does not unlock. Reset and Export work while locked. Nothing the page does changes the description or its files.
 - **What happens after a rebuild.** Blocks the reader placed never move. A new block that has no stored position takes its automatic place if that place is free. Otherwise it goes to the nearest free place. A group moves as one piece; a single block moves alone. If two of the reader's blocks overlap (because one grew), the toolbar shows "⚠ Накладаються", and a click shows the pair.
 - **State per review.** Positions, pins, the "tour seen" flag and the split divider are stored under `<storageKey>:layout:v1`, `:pins:v1`, `:toured:v1` and `:split:v1`. Every page opened from disk shares one browser storage, so two reviews keep separate state only through different storage keys. Never reuse an `id` across different reviews.
 
@@ -201,6 +275,8 @@ A workspace lists projects, and each project lists named canvases. Each canvas s
 ## Project: shared blocks, independent canvases · `canvas-project/1`
 
 A **Project** is a topic or an engineering task. It owns **blocks** (with stable ids) and the **links** between them. A **Canvas** is a named set of **placements** of the project's blocks, and it has a view of its own. One block can be placed on many canvases; on one canvas it is placed at most once. Removing a placement never removes the block or its links.
+
+**Diff blocks are not supported in a Project yet.** A Project whose own blocks include a Diff, or that imports a review with Diff blocks, is refused when it is loaded, before anything is written: build that review on its own. Imported HTML artifacts (below) are not affected.
 
 ```json
 {
@@ -402,4 +478,4 @@ In `project.json` the block is `{ "id": "E1", "kind": "explain", "title": "…",
 
 ## The model (what the core works from)
 
-`--out` writes `model.json`, format `canvas-model/1`: `review`, `sources` (absolute paths; `head`/`base` as written, `headSha`/`baseSha` as confirmed by git), `authors`, `groups`, `blocks` (normalized, each with `origin` and `ranges` or `segments`), `links` (every link with its place in the description), `tours`, `layout`. Nothing in the model depends on the canvas, so a different presentation (a document, panels) can read the same model.
+`--out` writes `model.json`, format `canvas-model/1`: `review`, `sources` (absolute paths; `head`/`base` as written, `headSha`/`baseSha` as confirmed by git), `authors`, `groups`, `blocks` (normalized, each with `origin` and `ranges` or `segments`; a Diff block with `diff`, its normalized model: `status`, `origin` `git` or `frozen`, both sides with path, SHA, mode and end-of-file newline, and the hunks whose rows carry `rowId`, `base`, `head`, `text` and `change`), `links` (every link with its place in the description, and its `side` for a Diff line), `tours`, `layout`. Nothing in the model depends on the canvas, so a different presentation (a document, panels) can read the same model.

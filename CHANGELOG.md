@@ -1,5 +1,16 @@
 # Release notes
 
+## 0.1.0-beta.4 · Changes with both sides
+
+- **Diff blocks** (`canvas-review/1.1`): one pair of files shown unified, with base and head line numbers, removed and added lines, a legend and visible gaps. Read from Git (`path`, or `paths` for a rename, with `context` and `select`) or given as frozen hunks, which are marked as supplied. Both inputs give the same model; added, deleted and renamed files, mode-only changes, a missing final newline and CRLF are kept. Binary files and pairs without a textual change are refused.
+- **Addresses with a side:** `D1:base:121` and `D1:head:121` are two targets for links, tours, arrows and Split; `D1:121` is refused for a Diff block. Edge ids and addresses of code and text are unchanged.
+- **Format 1.1:** a minor extension of `canvas-review/1`, which keeps working unchanged. A Diff block or a side in a `/1` description is refused with a hint to write 1.1; an unknown version names the versions this renderer reads. A new self-contained `canvas-review-1.1.schema.json`; descriptions are checked by the schema of their `format`.
+- **Syntax highlighting** of the full Prism 1.30 catalog at build time; the page receives only checked token data. Unknown languages, lines over 4096 characters and highlighter failures stay plain text.
+- **Reading lock:** static reviews open in Pan with blocks locked; a lock button next to the modes unlocks dragging by the header. The Workspace is unchanged.
+- **Copy** keeps empty lines and gives one newline per CRLF line, without numbers or marks.
+- The renderer ZIP now holds both schemas and the full licenses of the bundled jsdiff (BSD-3-Clause) and Prism (MIT).
+- Limits: no side-by-side view; Diff blocks are not supported in a Project or the Workspace (a Project refuses them before writing); a hunk that starts inside a multi-line comment or string is highlighted without the state above it.
+
 ## 0.1.0-beta.3 · Integration preview
 
 - Split keeps the zoom and center on the left and fits the entire map on the right.
