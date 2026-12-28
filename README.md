@@ -8,7 +8,7 @@ A project collects more than source files. Keep the experiment, the explanation,
 
 ## Embed a review without npm
 
-The [prebuilt renderer](docs/INTEGRATION.md) runs with Node.js and uses Git only for Git sources. Use the [review schema](schemas/canvas-review-1.schema.json) for structured authoring, then run the CLI check for references and revision-specific lines. From a source checkout, run `npm ci` and `npm run renderer` with zip installed to create the integration archive.
+The [prebuilt renderer](docs/INTEGRATION.md) runs with Node.js and uses Git only for Git sources. Use the review schemas for structured authoring, [canvas-review/1](schemas/canvas-review-1.schema.json) or [canvas-review/1.1](schemas/canvas-review-1.1.schema.json) with Diff blocks, then run the CLI check for references and revision-specific lines. From a source checkout, run `npm ci` and `npm run renderer` with zip installed to create the integration archive.
 
 ## Start with your AI agent
 
@@ -98,6 +98,16 @@ Choose **Auto**, **Trackpad** or **Mouse** next to the zoom percentage, or at th
 
 Rebuild older standalone HTML files to get the new controls.
 
+## Move blocks
+
+A static review opens in **Рух** (Pan) with its blocks **locked**, so reading never moves them by accident: dragging a block's header pans the view instead.
+
+1. Press **🔒 Закріплено** (**🔒 Locked**) next to the modes. It turns into **🔓 Відімкнено** (**🔓 Unlocked**).
+2. In Pan, drag a block by its header.
+3. Press the button again to lock. The new positions stay; a drag still in progress is cancelled.
+
+The lock belongs to the pane and is never stored: a new Split pane and a reopened page start locked. Esc leaves a mode or a tour but does not unlock. Links, zoom, copy, pins, tours, **Скинути розкладку** (Reset) and **Експорт розкладки** (Export) work while locked. Nothing on the page changes the description or its files. The Workspace has no lock.
+
 ## Roadmap
 
 Our unit of work is a project. We want a person or agent to return months later and reconstruct a decision from its explanations, experiments and source evidence.
@@ -111,7 +121,10 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **Code Tours** | Guide readers through a change step by step. |
 | **Static Split** | See the same map twice in one HTML file. Zoom in on code on the right while keeping the overview on the left. |
 | **Static backlinks** | Follow a line marker or arrow back to the question about that code. |
-| **Git change highlighting** | Highlight added and modified lines in the selected code blocks. Only the new version is shown. |
+| **Changes with both sides** | Show a change unified with old and new line numbers, removed and added lines, from Git or from frozen hunks. Point one comment at `D1:base:121` and `D1:head:121`: the removed check and the new action. |
+| **Syntax highlighting** | Highlight the full Prism 1.30 language catalog when the page is built. The page carries only checked token data; unknown languages stay plain text. |
+| **Reading lock** | Open every static review with blocks locked against accidental dragging, and unlock them when you want to rearrange. |
+| **Git change highlighting** | Mark added and modified lines in code blocks, which show the new version. |
 
 ### 🧪 Experimental
 
@@ -130,7 +143,8 @@ Our unit of work is a project. We want a person or agent to return months later 
 | **Source snapshots** | Keep the reviewed file and its origin available after a rebase or lost checkout. |
 | **Versioned edits and batches** | Preview changes together, catch conflicts and restore earlier versions. |
 | **Source View** | Browse any file in the repository, including code outside the blocks selected for review. |
-| **Diff View** | Compare two revisions side by side, see deleted lines and jump between changes with both old and new line numbers. |
+| **Side-by-side Diff** | Compare two revisions in two columns and switch between versions. The unified Diff block is available now. |
+| **Diff in the Workspace** | Read and import Diff blocks in Projects. Today a Project refuses them before writing anything. |
 | **Undo and project history** | Reverse a move or revisit a named checkpoint to compare experiments. |
 | **Minimap and performance profiling** | Find your way around large maps and identify what makes navigation slow. |
 | **Agent terminals** | Point a running agent at a block and see its findings nearby. We’re evaluating xterm.js for the terminal. |
@@ -146,7 +160,7 @@ Our unit of work is a project. We want a person or agent to return months later 
 
 ## Setup
 
-`npm install` installs TypeScript, esbuild and Ajv for development and schema tests. The standalone renderer needs no installed packages. Strict TypeScript covers `core/state`, `core/persist`, and `core/frontend` (`npm run build:state`, `npm run build:persist`, `npm run build:frontend`). `core/state/dist/commands.js` is committed, so a page build works before a fresh compile. `npm test` compiles all three, typechecks, then runs the tests. esbuild bundles the browser script (`core/lib/render-assets.mjs`).
+`npm install` installs TypeScript, esbuild and Ajv for development and schema tests, and `diff` (jsdiff) and `prismjs`, which the builder uses to read Git changes and highlight code. The standalone renderer bundles both and needs no installed packages. Strict TypeScript covers `core/state`, `core/persist`, and `core/frontend` (`npm run build:state`, `npm run build:persist`, `npm run build:frontend`). `core/state/dist/commands.js` is committed, so a page build works before a fresh compile. `npm test` compiles all three, typechecks, then runs the tests. esbuild bundles the browser script (`core/lib/render-assets.mjs`).
 
 ## Build a review
 

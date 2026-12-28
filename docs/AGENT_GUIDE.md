@@ -12,6 +12,8 @@ Run commands from the canvas-lib repository root with Node 20+ and the dependenc
 
 **Current limit.** The live queue cannot add Git sources, code blocks or comments with structured links. If a task requires these in an existing live Project, report the gap. Do not edit live `project.json`, `canvases/` or `blocks/`, force an import conflict or restart someone else's server.
 
+**Diff blocks are static only.** A change between two commits goes into a standalone review (`canvas-review/1.1`, [Diff blocks](FORMAT.md#diff-canvas-review11)). A Project, and so the Workspace, refuses a review with Diff blocks before writing anything; build that review on its own and share its `index.html`.
+
 ## Inspect a live Project
 
 Set `ROOT` to the parent folder of the projects. If you own a new server, start `node core/serve.mjs "$ROOT"` in a separate terminal. Otherwise use the existing server. Keep `.server.json` and `.server-token` private. The CLI reads credentials itself.
@@ -81,6 +83,7 @@ node core/build.mjs ./review --check
 
 - Record the repository, base and head. Give each code block a path and the ranges needed to verify the claim. Keep namespace prefixes such as `money/C1`. Check the full Git SHA in `provenance` after loading. A short display stamp alone cannot establish the revision.
 - Write one comment with an author in `authors` and references to both targets, for example `[[C1:20-22|rounding]]` and `[[C2:17-19|test]]`. Use `refs` for links outside prose. A `[[see:C1]]` chip opens the target without adding an arrow or a backlink.
+- In a standalone review, show a change with a Diff block and point at its sides: `[[D1:base:121|removed check]]`, `[[D1:head:121|new action]]`. `D1:121` is refused for a Diff block. Git Diff blocks read the source's base and head; frozen ones carry their hunks and are shown as given.
 - Keep explanations close to supporting code and tests. Use `arrange` for static review groups. `node core/tools/look.mjs ./review` uses Chrome to inspect a built review for overlaps. It cannot inspect live placements.
 - Once the prepared Project is in place, start the server on its parent folder and check it with `list` and `read`. A Project can open with individual sources unavailable. Report any missing revisions or ranges.
 
