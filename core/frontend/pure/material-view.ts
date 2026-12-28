@@ -10,6 +10,8 @@
 // that fragment (class imported-block, capability URL); it is not wrapped again.
 // The host handles chip and list navigation.
 import type { LinkItem, LinkLists } from "../../state/dist/links.js";
+import { linkId } from "../../state/dist/links.js";
+import { readReference } from "../../state/dist/address.js";
 import type { BlockAddress, LineRange } from "../../state/dist/reading.js";
 import type { MaterialMode, MaterialNavigate, MaterialPayload, MountMaterial } from "./material.js";
 
@@ -112,21 +114,13 @@ interface TextLink extends MaterialHost {
   click?(): void;
 }
 
-/** "C1:20-22", "C1:20" and "ns/C1" from a chip. The block id may contain a slash; the line mark is the last colon. */
+/** "C1:20-22", "C1:20" and "ns/C1" from a chip, read by the one address grammar. Lines start at 1, a ≤ b. */
 function refOf(raw: string): { to: string; range: LineRange | null } | null {
-  const text = raw.trim();
-  if (!text) return null;
-  const cut = text.lastIndexOf(":");
-  if (cut > 0 && /^\d+(?:-\d+)?$/.test(text.slice(cut + 1))) {
-    const to = text.slice(0, cut);
-    const [aRaw, bRaw] = text.slice(cut + 1).split("-");
-    const a = Number(aRaw);
-    const b = bRaw === undefined ? a : Number(bRaw);
-    if (!to || !Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < a) return null;
-    return { to, range: { a, b } };
-  }
-  if (text.includes(":")) return null;
-  return { to: text, range: null };
+  const w = readReference(raw);
+  if (!w) return null;
+  if (w.a === undefined || w.b === undefined) return { to: w.block, range: null };
+  if (w.a < 1 || w.b < w.a) return null;
+  return { to: w.block, range: { a: w.a, b: w.b } };
 }
 
 /** Inline refs and see chips follow the same edge as a list row, and Tab / Enter can reach them. */
@@ -137,7 +131,7 @@ function armTextLinks(slot: MaterialHost, from: string): void {
     const ref = el.getAttribute("data-ref");
     const parsed = ref ? refOf(ref) : refOf(el.textContent || "");
     if (!parsed) continue;
-    const id = `${from}→${parsed.to}${parsed.range ? `:${parsed.range.a}-${parsed.range.b}` : ""}`;
+    const id = linkId(from, parsed.to, parsed.range);
     el.setAttribute("data-link", id);
     el.setAttribute("data-dir", "out");
     el.setAttribute("role", "button");

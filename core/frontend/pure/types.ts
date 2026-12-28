@@ -1,6 +1,7 @@
 // Shared pure frontend domain types. Reuses CanvasState, Command, Placement, Pos, Result from core/state.
 import type { CanvasState, Command, Placement, Pos, Result } from "../../state/dist/commands.js";
 import type { LinkInput } from "../../state/dist/links.js";
+import type { FocusEntry } from "../../state/dist/address.js";
 import type { Provenance } from "../../state/dist/reading.js";
 import type { MaterialUnavailableReason } from "./material.js";
 import type { Rect, Size, View } from "./geometry.js";
@@ -90,7 +91,8 @@ export interface ArrangeData {
   near: ArrangeNear[];
 }
 
-export type TourFocusEntry = string | [string, number, number];
+/** A gid for a whole block, [gid, a, b] for lines: the address model's page form (core/state/address.ts). */
+export type TourFocusEntry = FocusEntry;
 
 export interface TourStepData {
   title: string;

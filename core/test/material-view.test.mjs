@@ -373,3 +373,38 @@ test("a membership update leaves the open list, focus target and code in place",
   assert.equal(button.getAttribute("data-status"), "off-collection");
   assert.match(button.textContent, /поза колекцією/);
 });
+
+// A host that can find the html slot and the chips in it, as the browser does: enough for armTextLinks.
+class LinkDoc extends HostDoc {
+  createElement(tag) { const el = new LinkEl(tag, this); this.elements.push(el); return el; }
+}
+class LinkEl extends HostEl {
+  querySelector(sel) { return sel === ".material-html" ? walk(this).find((el) => has(el, "material-html")) ?? null : null; }
+  querySelectorAll(sel) {
+    if (sel !== "span.ref[data-ref], i.bid") return [];
+    this.chips ??= Array.from(this.innerHTML.matchAll(/<span class="ref" data-ref="([^"]*)">[^<]*<\/span>|<i class="bid">([^<]*)<\/i>/g), (m) => {
+      const chip = new LinkEl(m[1] !== undefined ? "span" : "i", this.doc);
+      if (m[1] !== undefined) chip.setAttribute("data-ref", m[1]);
+      else chip.textContent = m[2];
+      return chip;
+    });
+    return this.chips;
+  }
+}
+
+test("text links and see chips get the edge id of the link model, read by the one address grammar", () => {
+  const html = '<span class="ref" data-ref="C1:20-22">C1 · 20–22</span> <span class="ref" data-ref="C1:7">C1 · 7</span>' +
+    ' <span class="ref" data-ref="ns/C3">ns/C3</span> <i class="bid">ns/C1</i> <span class="ref" data-ref="C1:0">x</span>' +
+    ' <span class="ref" data-ref="C1:9-3">x</span> <span class="ref" data-ref="nope">x</span>';
+  const container = new LinkEl("div", new LinkDoc());
+  mountMaterial(container, address({ block: "Q1", range: null, expected: { namespace: "", sourceId: null, path: "", sha: null } }), {
+    status: "ready", kind: "html", title: null, html,
+  }, "full", () => {});
+  const slot = only(container, (el) => has(el, "material-html"));
+  assert.deepEqual(slot.chips.map((c) => c.getAttribute("data-link")), ["Q1→C1:20-22", "Q1→C1:7-7", "Q1→ns/C3", "Q1→ns/C1", null, null, null]);
+  for (const c of slot.chips.slice(0, 4)) {
+    assert.equal(c.getAttribute("role"), "button");
+    assert.equal(c.getAttribute("tabindex"), "0");
+    assert.equal(c.getAttribute("data-dir"), "out");
+  }
+});

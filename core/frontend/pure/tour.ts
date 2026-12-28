@@ -2,6 +2,7 @@
 // Allows verifying tours completely at the data level in Node without running browser tours.
 import { VIEW_FOR_MAX_SCALE, fitToBounds, union } from "./geometry.js";
 import type { BlockMeasure, Pos, Rect, TourStepData, View } from "./types.js";
+import { fromFocusEntry } from "../../state/dist/address.js";
 
 export const READABLE = 0.85;
 
@@ -18,7 +19,10 @@ export interface StepPart {
 }
 
 export function stepItems(step: Pick<TourStepData, "focus">): StepFocusItem[] {
-  return step.focus.map(f => (typeof f === "string" ? { id: f } : { id: f[0], a: f[1], b: f[2] }));
+  return step.focus.map(f => {
+    const r = fromFocusEntry(f);
+    return r.kind === "whole" ? { id: r.block } : { id: r.block, a: r.a, b: r.b };
+  });
 }
 
 export function itemRect(

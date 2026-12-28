@@ -1,5 +1,6 @@
 // Pure arrow geometry, SVG path generation, and arrow-end navigation helpers. No DOM, no globals.
 import type { ArrowEnd, ArrowSide, BlockData, BlockMeasure, LineBox, Pos, Rect, Size, TargetRef } from "./types.js";
+import { rangeLabel } from "../../state/dist/address.js";
 
 export interface WireGeometry {
   x1: number;
@@ -95,11 +96,11 @@ export function endLabel(t: TargetRef, side: ArrowSide, fromKind: BlockData["kin
   if (english) {
     if (side === "comment") return `${fromKind === "comment" ? "comment" : "block"} ${t.from}`;
     if (t.whole) return `block ${t.block}`;
-    return `code ${t.block} · ${t.a === t.b ? t.a : `${t.a}–${t.b}`}`;
+    return `code ${t.block} · ${rangeLabel(t)}`;
   }
   if (side === "comment") return `${fromKind === "comment" ? "коментар" : "блок"} ${t.from}`;
   if (t.whole) return `блок ${t.block}`;
-  return `код ${t.block} · ${t.a === t.b ? t.a : `${t.a}–${t.b}`}`;
+  return `код ${t.block} · ${rangeLabel(t)}`;
 }
 
 /** World rectangle to frame when navigating to an arrow end. */

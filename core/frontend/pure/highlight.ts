@@ -1,6 +1,7 @@
 // Pure syntax highlighting (Python, Markdown, literal text), HTML escaping, and link extraction from
 // block HTML. No DOM, no globals; tested directly in Node.
 import type { BlockData, TargetRef } from "./types.js";
+import { GID_SRC } from "../../state/dist/address.js";
 
 const KW = new Set(
   "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(
@@ -80,8 +81,9 @@ export function highlight(src: string, lang: string): string[] {
   return lines.map(l => l.join(""));
 }
 
-const LINE_REF_RE = /data-ref="(((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+):(\d+)(?:-(\d+))?)"/g;
-const WHOLE_REF_RE = /data-ref="((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+)"/g;
+// The address grammar is core/state/address.ts; these only find it inside a page's data-ref attributes.
+const LINE_REF_RE = new RegExp(`data-ref="((${GID_SRC}):(\\d+)(?:-(\\d+))?)"`, "g");
+const WHOLE_REF_RE = new RegExp(`data-ref="(${GID_SRC})"`, "g");
 
 /** Extract all outgoing data-ref links from block HTML (comments, explanations, code crefs). */
 export function parseTargets(
