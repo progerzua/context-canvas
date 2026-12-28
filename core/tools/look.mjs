@@ -109,7 +109,8 @@ try {
     // the top of a whole target block (the same anchors the page uses). Large drift means too many
     // blocks near one column for the room its lines give; the author can spread them over other columns.
     if (await ev("!!DATA.arrange")) {
-      const drift = await ev("DATA.arrange.near.filter(n => els[n.id]).map(n => ({ id: n.id, block: n.block, near: n.block + (n.a !== undefined ? ':' + n.a : ''), drift: Math.round(n.a === undefined ? pos[n.id].y - pos[n.block].y : pos[n.id].y + H(n.id) / 2 - targetY({ block: n.block, a: n.a, b: n.b })) }))");
+      // A near entry on a Diff line names its side ("D1:base:121"); the page measures that side's row.
+      const drift = await ev("DATA.arrange.near.filter(n => els[n.id]).map(n => ({ id: n.id, block: n.block, near: n.block + (n.side ? ':' + n.side : '') + (n.a !== undefined ? ':' + n.a : ''), drift: Math.round(n.a === undefined ? pos[n.id].y - pos[n.block].y : pos[n.id].y + H(n.id) / 2 - targetY({ block: n.block, ...(n.side ? { side: n.side } : {}), a: n.a, b: n.b })) }))");
       const far = drift.filter(d => Math.abs(d.drift) > 900).sort((a, b) => Math.abs(b.drift) - Math.abs(a.drift));
       const lanes = {};
       for (const d of drift) (lanes[d.block] ||= []).push(d.id);
@@ -128,8 +129,8 @@ try {
     for (const l of outgoing) {
       const w = readReference(l.to), blk = w?.block ?? l.to;
       let r = await R(blk);
-      // Lines of one numbering are framed by their rows; a Diff side's lines frame the whole block until the page
-      // finds rows by side (data-row), not by data-line.
+      // Lines of one numbering are framed by their rows. A Diff side's lines deliberately frame the whole block: its
+      // rows carry data-row, not data-line, and framing them by side is left until it can be checked in a browser.
       if (w && w.a !== undefined && !w.side) {
         // The linked lines with about eight lines of context above and below, at scale 1.
         const a = w.a, b = w.b;
