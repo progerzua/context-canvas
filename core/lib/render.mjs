@@ -7,6 +7,7 @@ import { stateScript, frontendScript, frontendStyles } from "./render-assets.mjs
 export { stateScript, frontendScript, frontendStyles };
 import { readReference, rangeLabel, replaceInlineMarks, toFocusEntry } from "../state/dist/address.js";
 import { normalizeProvenance } from "../state/dist/reading.js";
+import { tokenizeCodeSegment, tokenizeDiffHunk } from "./highlight-node.mjs";
 
 const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -108,6 +109,7 @@ export function pageLinks(links) {
       : typeof link.via === "string" && link.via.includes(".refs[") ? "refs"
       : "inline";
     const item = { from: link.from, to, label: typeof link.label === "string" ? link.label : "", origin };
+    if (link.side === "base" || link.side === "head") item.side = link.side;
     if (Number.isInteger(link.a) && Number.isInteger(link.b)) { item.a = link.a; item.b = link.b; }
     out.push(item);
   }
@@ -163,9 +165,14 @@ export function pageData(model, opts = {}) {
     if (b.kind === "code" || b.kind === "text") {
       // On the page both are line blocks (arrows to lines, clean copy, pins); a text block is marked as such.
       o.kind = "code";
-      if (b.kind === "text") o.variant = "text";
+      const isText = b.kind === "text";
+      if (isText) o.variant = "text";
       if (b.title) o.title = b.title;
-      Object.assign(o, { path: b.path, lang: b.lang, segments: failed ? [] : b.segments });
+      const segments = failed ? [] : (b.segments || []).map(seg => ({
+        ...seg,
+        lines: tokenizeCodeSegment(seg.lines, isText ? "text" : b.lang, { path: b.path, variant: isText ? "text" : "" }),
+      }));
+      Object.assign(o, { path: b.path, lang: b.lang, highlighted: true, segments });
       if (b.note) o.note = b.note;
       const src = b.source && model.sources ? model.sources[b.source] : null;
       if (src && src.baseNote && !o.note) o.note = src.baseNote;
@@ -173,6 +180,24 @@ export function pageData(model, opts = {}) {
       else if (b.origin && b.origin.type === "git" && b.origin.sha) o.stamp = b.origin.sha.slice(0, 7);
       // A code block's own links ("refs") are shown under its code and draw arrows like any other.
       if (b.refs.length) o.html = refList(b.refs);
+    } else if (b.kind === "diff") {
+      o.provenance = null;
+      if (b.title) o.title = b.title;
+      const hintPath = b.head?.path || b.base?.path || "";
+      const hunks = failed ? [] : (b.hunks || []).map(h => ({
+        ...h,
+        rows: tokenizeDiffHunk(h, b.lang || "", { path: hintPath }),
+      }));
+      Object.assign(o, {
+        lang: b.lang || "",
+        status: b.status,
+        origin: b.origin,
+        base: b.base ?? null,
+        head: b.head ?? null,
+        hunks,
+      });
+      if (b.note) o.note = b.note;
+      if (b.refs && b.refs.length) o.html = refList(b.refs);
     } else {
       if (b.kind === "explain") { o.title = b.title; if (b.meta) o.meta = b.meta; }
       if (b.kind === "comment") { o.author = b.author; o.label = b.label; if (b.badge) o.badge = b.badge; }

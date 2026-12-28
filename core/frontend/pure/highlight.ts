@@ -2,6 +2,7 @@
 // block HTML. No DOM, no globals; tested directly in Node.
 import type { BlockData, TargetRef } from "./types.js";
 import { formatWritten, markupRefs, readExactReference } from "../../state/dist/address.js";
+import { tokensFit, type TokenLine } from "../../state/dist/diff.js";
 
 const KW = new Set(
   "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(
@@ -18,6 +19,44 @@ export type Token = [cls: string, text: string];
 
 export function escHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Strip a single trailing CR from a CRLF line for display/copy, leaving any internal lone CR intact. */
+export function stripTrailingCr(s: string): string {
+  return s.endsWith("\r") ? s.slice(0, -1) : s;
+}
+
+/** Escape text for display inside <span class="code">, preserving internal lone CR distinct from LF. */
+function escCodeHtml(s: string): string {
+  return escHtml(s).replace(/\r/g, "&#13;");
+}
+
+/**
+ * Render pre-tokenized Node data (TokenLine) into escaped HTML spans.
+ * Verifies tokensFit(tokens, rawText) against the full model text (including trailing CR of CRLF),
+ * strips one trailing CRLF CR for display, and falls back to plain escaped text if absent or invalid.
+ */
+export function renderTokensHtml(tokens: TokenLine | undefined, rawText: string): string {
+  const dropTrailingCr = rawText.endsWith("\r");
+  if (!tokens || !tokensFit(tokens, rawText)) {
+    return escCodeHtml(dropTrailingCr ? rawText.slice(0, -1) : rawText);
+  }
+  let trimLeft = dropTrailingCr ? 1 : 0;
+  let lastIdx = -1;
+  if (trimLeft) {
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (tokens[i]![1].length > 0) { lastIdx = i; break; }
+    }
+  }
+  let html = "";
+  for (let i = 0; i < tokens.length; i++) {
+    const [cls, rawPiece] = tokens[i]!;
+    const piece = i === lastIdx && trimLeft ? rawPiece.slice(0, -1) : rawPiece;
+    if (!piece.length) continue;
+    const safe = escCodeHtml(piece);
+    html += cls ? `<span class="t-${cls}">${safe}</span>` : safe;
+  }
+  return html;
 }
 
 export function tokensPy(src: string): Token[] {
@@ -95,7 +134,7 @@ export function parseTargets(
     const author =
       "author" in b && typeof (b as { author?: unknown }).author === "string"
         ? (b as { author: string }).author
-        : b.kind === "code"
+        : b.kind === "code" || b.kind === "diff"
           ? "code"
           : "explain";
     const wholes: TargetRef[] = [];

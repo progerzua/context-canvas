@@ -1,0 +1,151 @@
+// Tests for render.mjs tokenization (Code + Diff), side-isolated hunk highlighting, CRLF vs lone CR,
+// renderTokensHtml safety/fallback, and unified Diff DOM rendering (mountBlocks) using diff-pair fixture.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+import { tokensFit } from "../state/dist/diff.js";
+import { pageData } from "../lib/render.mjs";
+import { tokenizeDiffHunk } from "../lib/highlight-node.mjs";
+import { renderTokensHtml, stripTrailingCr } from "../frontend/dist/pure/highlight.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const expectedFixture = JSON.parse(readFileSync(join(ROOT, "core/test/fixtures/diff-pair/expected-models.json"), "utf8"));
+
+const domBundle = buildSync({
+  absWorkingDir: ROOT, bundle: true, format: "esm", platform: "neutral", write: false,
+  stdin: {
+    resolveDir: join(ROOT, "core/frontend"),
+    contents: 'export { mountBlocks, blockLabel } from "./render-dom.ts";',
+  },
+});
+const domApi = await import("data:text/javascript;base64," + Buffer.from(domBundle.outputFiles[0].text).toString("base64"));
+
+test("tokenizeDiffHunk isolates base and head sides, resets across hunks, and prefers head for context", () => {
+  // Base has an unclosed block comment `/* old`, head adds active code + shared context line.
+  const hunk = {
+    baseStart: 1, baseLines: 2, headStart: 1, headLines: 2,
+    rows: [
+      { rowId: "b1", base: 1, head: null, text: "/* removed unclosed comment", change: "del" },
+      { rowId: "h1", base: null, head: 1, text: "const active = compute(42);", change: "add" },
+      { rowId: "b2.h2", base: 2, head: 2, text: "return active;", change: "context" },
+    ],
+  };
+  const out = tokenizeDiffHunk(hunk, "js");
+  assert.equal(out.length, 3);
+  for (const r of out) {
+    if (r.tokens) assert.equal(tokensFit(r.tokens, r.text), true, `tokensFit failed on ${r.rowId}`);
+  }
+  assert.ok(out[0].tokens.every(([c]) => c === "com"), "deleted comment line stays com");
+  assert.ok(out[1].tokens.some(([c, t]) => c === "kw" && t === "const"), "head add is NOT poisoned by base unclosed /*");
+  assert.ok(out[1].tokens.some(([c, t]) => c === "num" && t === "42"));
+  assert.ok(out[2].tokens.some(([c, t]) => c === "kw" && t === "return"), "context row takes head tokens, not poisoned base com");
+});
+
+test("pageData renders all diff-pair reference models (D1..D12) with provenance null and faithful CRLF tokens", () => {
+  const diffBlocks = Object.entries(expectedFixture.models).map(([id, m]) => ({
+    id, kind: "diff", refs: [], ...m,
+  }));
+  const model = {
+    review: { id: "diff-pair", title: "Diff Pair", storageKey: "diff-pair" },
+    sources: {},
+    authors: { reviewer: { key: "reviewer", name: "Reviewer" } },
+    groups: {},
+    blocks: diffBlocks,
+    links: [],
+    tours: [],
+    layout: null,
+    arrange: null,
+  };
+  const { data, errors } = pageData(model, { lang: "en" });
+  assert.deepEqual(errors, []);
+  assert.equal(data.blocks.length, diffBlocks.length);
+
+  for (const b of data.blocks) {
+    assert.equal(b.kind, "diff");
+    assert.equal(b.provenance, null, `${b.id}: provenance must be null`);
+    for (const h of b.hunks) {
+      for (const r of h.rows) {
+        if (r.tokens !== undefined) {
+          assert.equal(tokensFit(r.tokens, r.text), true, `${b.id}/${r.rowId}: tokensFit`);
+        }
+      }
+    }
+  }
+  // D7 (svc/crlf.py): literal CR kept in row.text and tokensFit, stripped on display HTML!
+  const d7 = data.blocks.find(b => b.id === "D7");
+  assert.ok(d7.hunks[0].rows.every(r => r.text.endsWith("\r")), "D7 keeps literal CR in model/PageData");
+  const d7Add = d7.hunks[0].rows.find(r => r.rowId === "h2");
+  assert.ok(d7Add.tokens && tokensFit(d7Add.tokens, d7Add.text));
+  const d7Html = renderTokensHtml(d7Add.tokens, d7Add.text);
+  assert.ok(!d7Html.includes("\r"), "display HTML strips trailing CRLF CR");
+  assert.ok(d7Html.includes("20"), d7Html);
+
+  // D10 (pure rename) and D11 (mode-only) keep empty hunks without inventing rows.
+  assert.deepEqual(data.blocks.find(b => b.id === "D10").hunks, []);
+  assert.deepEqual(data.blocks.find(b => b.id === "D11").hunks, []);
+});
+
+test("renderTokensHtml distinguishes CRLF from internal lone CR and falls back safely on bad tokens", () => {
+  assert.equal(stripTrailingCr("abc\r"), "abc");
+  assert.equal(stripTrailingCr("a\rb"), "a\rb");
+  assert.equal(renderTokensHtml([["kw", "const"], ["", " x = 1;\r"]], "const x = 1;\r"), '<span class="t-kw">const</span> x = 1;');
+  assert.equal(renderTokensHtml(undefined, "a\rb\r"), "a&#13;b");
+  assert.equal(renderTokensHtml([["kw", "wrong"]], "actual <text>"), "actual &lt;text&gt;");
+  assert.equal(renderTokensHtml([['kw" onclick="x', "a"]], "a"), "a");
+});
+
+test("mountBlocks draws unified Diff with data-row (no data-line), two numberings, +/- markers, EOF, pure rename, and mode-only", () => {
+  const created = [];
+  class FakeEl {
+    constructor(tag) {
+      this.tag = tag; this.dataset = {}; this.className = ""; this.innerHTML = "";
+      this.style = {}; this.classList = { add() {} };
+    }
+    querySelector() { return null; }
+    insertAdjacentHTML(_pos, html) { this.afterHtml = (this.afterHtml || "") + html; }
+  }
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    createElement: tag => { const el = new FakeEl(tag); created.push(el); return el; },
+  };
+  try {
+    const diffBlocks = ["D1", "D2", "D6", "D9", "D10", "D11"].map(id => ({
+      id, kind: "diff", provenance: null, lang: "", ...expectedFixture.models[id],
+    }));
+    const targets = [
+      { from: "Q1", author: "reviewer", ref: "D1:base:121", key: "D1:base:121", block: "D1", side: "base", a: 121, b: 121 },
+      { from: "Q1", author: "reviewer", ref: "D1:head:121", key: "D1:head:121", block: "D1", side: "head", a: 121, b: 121 },
+    ];
+    const world = { insertBefore() {} };
+    const els = domApi.mountBlocks(diffBlocks, targets, world, {}, false);
+
+    // D1: data-row attributes, zero data-line attributes, two numberings, +/- markers, tags on b121 & h121.
+    assert.ok(els.D1.innerHTML.includes('data-row="b121"'));
+    assert.ok(els.D1.innerHTML.includes('data-row="h121"'));
+    assert.ok(els.D1.innerHTML.includes('data-row="b122.h124"'));
+    assert.ok(!els.D1.innerHTML.includes("data-line="), "diff rows must never use data-line");
+    assert.ok(els.D1.innerHTML.includes('data-nb="121"'));
+    assert.ok(els.D1.innerHTML.includes('data-nh="121"'));
+    assert.ok(els.D1.innerHTML.includes('data-m="−"'));
+    assert.ok(els.D1.innerHTML.includes('data-m="+"'));
+    assert.ok(els.D1.innerHTML.includes('data-ref="D1:base:121"'));
+    assert.ok(els.D1.innerHTML.includes('data-ref="D1:head:121"'));
+    // D2: frozen badge clearly marked unverified.
+    assert.ok(els.D2.innerHTML.includes("frozen"));
+    // D6: EOF no-newline notice for base.
+    assert.ok(els.D6.innerHTML.includes('class="seglabel eof"'));
+    // D9: rename shows old -> new path.
+    assert.ok(els.D9.innerHTML.includes("svc/before_name.py → svc/after_name.py"));
+    // D10 (pure rename) & D11 (mode-only): metadata notice, zero .ln rows invented.
+    assert.ok(els.D10.innerHTML.includes('class="diff-empty"'));
+    assert.ok(!els.D10.innerHTML.includes("data-row="));
+    assert.ok(els.D11.innerHTML.includes('class="diff-empty"'));
+    assert.ok(els.D11.innerHTML.includes("100644 → 100755"));
+    assert.ok(!els.D11.innerHTML.includes("data-row="));
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});

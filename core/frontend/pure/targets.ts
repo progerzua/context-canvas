@@ -17,7 +17,7 @@ type Block = Pick<BlockData, "id" | "kind" | "html">;
 const authorOf = (b: Block): string =>
   "author" in b && typeof (b as { author?: unknown }).author === "string"
     ? (b as { author: string }).author
-    : b.kind === "code" ? "code" : "explain";
+    : b.kind === "code" || b.kind === "diff" ? "code" : "explain";
 
 export interface LinkedTargets {
   targets: TargetRef[];

@@ -2,12 +2,14 @@
 // Allows verifying tours completely at the data level in Node without running browser tours.
 import { VIEW_FOR_MAX_SCALE, fitToBounds, union } from "./geometry.js";
 import type { BlockMeasure, Pos, Rect, TourStepData, View } from "./types.js";
+import type { Side } from "../../state/dist/diff.js";
 import { fromFocusEntry } from "../../state/dist/address.js";
 
 export const READABLE = 0.85;
 
 export interface StepFocusItem {
   id: string;
+  side?: Side;
   a?: number;
   b?: number;
 }
@@ -20,6 +22,9 @@ export interface StepPart {
 
 export function stepItems(step: Pick<TourStepData, "focus">): StepFocusItem[] {
   return step.focus.map(f => {
+    if (Array.isArray(f) && f.length === 4) {
+      return { id: f[0], side: f[1], a: f[2], b: f[3] };
+    }
     const r = fromFocusEntry(f);
     return r.kind === "whole" ? { id: r.block } : { id: r.block, a: r.a, b: r.b };
   });
@@ -34,8 +39,9 @@ export function itemRect(
   const m = metrics[it.id];
   if (!p || !m) return null;
   if (it.a === undefined) return { x0: p.x, y0: p.y, x1: p.x + m.w, y1: p.y + m.h };
-  const A = m.lines?.[it.a];
-  const B = m.lines?.[it.b ?? it.a];
+  const box = (n: number) => (it.side ? m.sideLines?.[`${it.side}:${n}`] : m.lines?.[n]);
+  const A = box(it.a);
+  const B = box(it.b ?? it.a);
   if (!A || !B) return { x0: p.x, y0: p.y, x1: p.x + m.w, y1: p.y + m.h };
   return { x0: p.x, y0: p.y + A.top - 64, x1: p.x + m.w, y1: p.y + B.top + B.h + 64 };
 }

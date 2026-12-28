@@ -2,14 +2,11 @@
 // Produces structured data tokens only — never accepts or passes through library HTML.
 // Source text is the source of truth: join(tokens) === line byte-for-byte for every input.
 import { basename, extname } from "node:path";
+import { TOKEN_CLASSES, tokensFit } from "../state/dist/diff.js";
 import Prism, { PRISM_ALIASES, PRISM_COMPONENTS, PRISM_VERSION } from "./prism-catalog.generated.mjs";
 
-export { PRISM_ALIASES, PRISM_COMPONENTS, PRISM_VERSION };
+export { PRISM_ALIASES, PRISM_COMPONENTS, PRISM_VERSION, TOKEN_CLASSES, tokensFit };
 
-/** Closed allowlist of semantic token classes (14 styled classes + "" plain). */
-export const TOKEN_CLASSES = Object.freeze([
-  "", "kw", "str", "com", "num", "fn", "cls", "bi", "self", "dec", "h", "tick", "tag", "attr", "var",
-]);
 export const TOKEN_CLASS_SET = new Set(TOKEN_CLASSES);
 
 /** Lines longer than this fall back to plain text without running Prism (ReDoS guard). */
@@ -425,4 +422,57 @@ export function renderTokenLineHtml(line) {
     }
   }
   return html;
+}
+
+function styledOrUndefined(tokens, text) {
+  if (!tokens || !tokens.length) return undefined;
+  let hasStyle = false;
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i][0] !== "") { hasStyle = true; break; }
+  }
+  if (!hasStyle) return undefined;
+  return tokensFit(tokens, text) ? tokens : undefined;
+}
+
+/**
+ * Tokenize the lines of one Code/Text segment. Returns new line objects with optional `tokens`
+ * (omitted when plain, empty, unknown language, overlong, or tokenizer failure).
+ */
+export function tokenizeCodeSegment(lines, lang = "", opts = {}) {
+  const tokenized = tokenizeCode(lines.map(l => l.text), lang, opts);
+  return lines.map((l, i) => {
+    const tokens = styledOrUndefined(tokenized[i], l.text);
+    return tokens ? { ...l, tokens } : { ...l };
+  });
+}
+
+/**
+ * Tokenize one normalized Diff hunk: each side (base, head) is tokenized separately across the whole
+ * hunk, with state reset between hunks. Context rows take head tokens, falling back to base.
+ * Source text (including literal `\r` of CRLF) is preserved verbatim.
+ */
+export function tokenizeDiffHunk(hunk, lang = "", opts = {}) {
+  const rows = hunk.rows || [];
+  const baseIdx = [], baseTexts = [];
+  const headIdx = [], headTexts = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.base !== null) { baseIdx.push(i); baseTexts.push(r.text); }
+    if (r.head !== null) { headIdx.push(i); headTexts.push(r.text); }
+  }
+  const baseTok = baseTexts.length ? tokenizeCode(baseTexts, lang, opts) : [];
+  const headTok = headTexts.length ? tokenizeCode(headTexts, lang, opts) : [];
+  const byBase = new Map();
+  const byHead = new Map();
+  for (let k = 0; k < baseIdx.length; k++) byBase.set(baseIdx[k], baseTok[k]);
+  for (let k = 0; k < headIdx.length; k++) byHead.set(headIdx[k], headTok[k]);
+
+  return rows.map((r, i) => {
+    let raw = null;
+    if (r.change === "del") raw = byBase.get(i);
+    else if (r.change === "add") raw = byHead.get(i);
+    else raw = styledOrUndefined(byHead.get(i), r.text) ?? byBase.get(i);
+    const tokens = styledOrUndefined(raw, r.text);
+    return tokens ? { ...r, tokens } : { ...r };
+  });
 }

@@ -1,11 +1,11 @@
 // Scoped DOM shell and visual rendering helpers: zero document.getElementById / global selectors.
 // Every element lookup is scoped to the CanvasInstance's own root container via CanvasDomRefs.
 import { english, initEnglishControls } from "./static-ui.js";
-import { escHtml, highlight } from "./pure/highlight.js";
+import { escHtml, highlight, renderTokensHtml, stripTrailingCr } from "./pure/highlight.js";
 import { scopeSvgIds } from "./pure/svg.js";
 import { linesIn, refChips, tagsFor } from "./line-locator.js";
 import { tagMarkup } from "./pure/targets.js";
-import type { BlockData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
+import type { BlockData, DiffBlockData, DiffRowData, PageData, PinData, Pos, TargetRef } from "./pure/types.js";
 
 export interface CanvasDomRefs {
   root: HTMLElement;
@@ -204,11 +204,18 @@ export function initToolbar(dom: CanvasDomRefs, data: PageData, updateDocumentTi
   };
   dom.legend.innerHTML = "";
   const kinds = new Set(data.blocks.map(b => b.kind));
-  if (data.blocks.some(b => b.kind === "code" && b.segments.some(s => s.lines.some(l => l.added)))) {
-    dom.legend.append(sw("var(--added-bar)", english ? "added" : "додано"));
-  }
+  const hasAdded = data.blocks.some(
+    b => (b.kind === "code" && b.segments.some(s => s.lines.some(l => l.added)))
+      || (b.kind === "diff" && b.hunks.some(h => h.rows.some(r => r.change === "add"))),
+  );
+  const hasRemoved = data.blocks.some(
+    b => b.kind === "diff" && b.hunks.some(h => h.rows.some(r => r.change === "del")),
+  );
+  if (hasAdded) dom.legend.append(sw("var(--added-bar)", english ? "added" : "додано"));
+  if (hasRemoved) dom.legend.append(sw("var(--removed-bar)", english ? "removed" : "видалено"));
   if (kinds.has("explain")) dom.legend.append(sw("var(--explain)", english ? "explanation" : "пояснення"));
   if (kinds.has("code")) dom.legend.append(sw("var(--code)", english ? "code" : "код"));
+  if (kinds.has("diff")) dom.legend.append(sw("var(--code)", english ? "diff" : "зміни"));
   for (const a of data.authors) {
     if (data.blocks.some(b => b.kind === "comment" && b.author === a.key)) {
       dom.legend.append(sw(`var(--au-${a.key})`, a.legend || a.name));
@@ -240,7 +247,7 @@ export function mountBlocks(
     if (b.kind === "code") {
       el.className = "block code" + (b.variant === "text" ? " text" : "");
       const all = b.segments.flatMap(s => s.lines);
-      const maxLen = all.length ? Math.max(...all.map(l => l.text.length)) : 0;
+      const maxLen = all.length ? Math.max(...all.map(l => stripTrailingCr(l.text).length)) : 0;
       const firstSeg = b.segments[0];
       const lastSeg = b.segments[b.segments.length - 1];
       const first = firstSeg ? firstSeg.start : 1;
@@ -254,22 +261,27 @@ export function mountBlocks(
           const t = [skipped, seg.label].filter(Boolean).join(" · ");
           body += `<div class="seglabel${si > 0 ? " gap" : ""}" data-t="${escHtml(t)}"></div>`;
         }
-        const hl = highlight(seg.lines.map(l => l.text).join("\n"), b.lang);
+        const useTokens = Boolean(b.highlighted) || seg.lines.some(l => l.tokens !== undefined);
+        const hl = useTokens ? null : highlight(seg.lines.map(l => stripTrailingCr(l.text)).join("\n"), b.lang);
         seg.lines.forEach((l, i) => {
-          const hits = targets.filter(t => !t.whole && t.block === b.id && l.n >= t.a && l.n <= t.b);
+          const hits = targets.filter(t => !t.whole && !t.side && t.block === b.id && l.n >= t.a && l.n <= t.b);
           const cls = ["ln", l.added && "add", hits.length && "hl"].filter(Boolean).join(" ");
           const style = hits.length && hits[0] ? ` style="--hlc:var(--au-${hits[0].author})"` : "";
           const tags = hits
             .filter(t => !t.whole && t.a === l.n)
             .map(tagMarkup)
             .join("");
-          body += `<div class="${cls}"${style} data-line="${l.n}"><span class="no" data-n="${l.n}"></span><span class="mk" data-m="${l.added ? "+" : ""}"></span><span class="code">${hl[i] || ""}</span><span class="tags">${tags}</span></div>`;
+          const codeHtml = useTokens ? renderTokensHtml(l.tokens, l.text) : (hl?.[i] || "");
+          body += `<div class="${cls}"${style} data-line="${l.n}"><span class="no" data-n="${l.n}"></span><span class="mk" data-m="${l.added ? "+" : ""}"></span><span class="code">${codeHtml}</span><span class="tags">${tags}</span></div>`;
         });
       });
       const headTitle = b.title || b.path.split("/").pop() || (english ? "text" : "текст");
       el.innerHTML = `<div class="bh"><span class="bid">${b.id}</span><span class="bt${b.title ? "" : " mono"}">${escHtml(headTitle)}</span><span class="bm">L${first}–${last}${b.stamp ? " · " + escHtml(b.stamp) : ""}</span></div>
       ${b.path || b.note ? `<div class="cnote">${b.path ? `<span class="mono">${escHtml(b.path)}</span>` : ""}${b.path && b.note ? "<br>" : ""}${b.note ? escHtml(b.note) : ""}</div>` : ""}
       <div class="bb"><div class="src" style="--srcw:${maxLen}ch">${body}</div></div>${b.html ? `<div class="crefs">${scopeHtml(b.html)}</div>` : ""}`;
+    } else if (b.kind === "diff") {
+      el.className = "block diff";
+      el.innerHTML = renderDiffBlockHtml(b, targets, scopeHtml);
     } else if (b.kind === "comment") {
       el.className = `block comment a-${b.author}`;
       el.style.setProperty("--c", `var(--au-${b.author})`);
@@ -295,8 +307,126 @@ export function mountBlocks(
 
 export function blockLabel(b: BlockData): string {
   if (b.kind === "code") return b.title || (b.path ? b.path.split("/").pop() || "" : "") || b.kind;
+  if (b.kind === "diff") {
+    if (b.title) return b.title;
+    const p = b.head?.path || b.base?.path || "";
+    return (p ? p.split("/").pop() || p : "") || "diff";
+  }
   if (b.kind === "comment") return b.label || b.kind;
   return b.title || b.kind;
+}
+
+function diffStatusLabel(status: DiffBlockData["status"]): string {
+  const map: Record<DiffBlockData["status"], [string, string]> = {
+    add: ["новий файл", "added file"],
+    delete: ["видалений файл", "deleted file"],
+    modify: ["змінено", "modified"],
+    rename: ["перейменовано", "renamed"],
+    mode: ["зміна прав", "mode changed"],
+  };
+  return english ? map[status][1] : map[status][0];
+}
+
+function diffRowHit(t: TargetRef, blockId: string, row: DiffRowData): boolean {
+  if (t.whole || t.block !== blockId) return false;
+  const n = t.side === "base" ? row.base : t.side === "head" ? row.head : null;
+  return n !== null && n >= t.a && n <= t.b;
+}
+
+function diffRowStartsTag(t: TargetRef, blockId: string, row: DiffRowData): boolean {
+  if (t.whole || t.block !== blockId) return false;
+  const n = t.side === "base" ? row.base : t.side === "head" ? row.head : null;
+  return n !== null && n === t.a;
+}
+
+function renderDiffBlockHtml(
+  b: DiffBlockData,
+  targets: readonly TargetRef[],
+  scopeHtml: (html: string) => string,
+): string {
+  const basePath = b.base?.path || "";
+  const headPath = b.head?.path || "";
+  const pathText = b.status === "rename" && basePath && headPath && basePath !== headPath
+    ? `${basePath} → ${headPath}`
+    : headPath || basePath;
+  const shortName = pathText ? (b.status === "rename" ? pathText : pathText.split("/").pop() || pathText) : "diff";
+  const headTitle = b.title || shortName;
+
+  const baseSha = b.base?.sha ? b.base.sha.slice(0, 7) : "";
+  const headSha = b.head?.sha ? b.head.sha.slice(0, 7) : "";
+  const shaSpan = baseSha && headSha ? `${baseSha}..${headSha}` : headSha || baseSha;
+  const originShort = b.origin === "frozen"
+    ? (english ? "frozen · as given" : "frozen · надано автором")
+    : (shaSpan || "git");
+  const headMeta = `${diffStatusLabel(b.status)} · ${originShort}`;
+
+  const modeInfo = b.base?.mode && b.head?.mode && b.base.mode !== b.head.mode
+    ? `${b.base.mode} → ${b.head.mode}`
+    : (b.head?.mode || b.base?.mode || "");
+
+  const metaParts: string[] = [];
+  if (pathText) metaParts.push(`<span class="mono">${escHtml(pathText)}</span>`);
+  if (modeInfo) metaParts.push(`<span class="mono">${english ? "mode" : "права"} ${escHtml(modeInfo)}</span>`);
+  metaParts.push(
+    `<span class="diff-origin ${b.origin}">${b.origin === "frozen"
+      ? (english ? "frozen (unverified)" : "frozen (не перевірено Git)")
+      : (english ? `git ${escHtml(shaSpan)}` : `git ${escHtml(shaSpan)}`).trim()}</span>`,
+  );
+  const noteBlock = `<div class="cnote"><div class="diff-meta">${metaParts.join("")}</div>${b.note ? `<div>${escHtml(b.note)}</div>` : ""}</div>`;
+
+  let body = "";
+  const allRows = b.hunks.flatMap(h => h.rows);
+  const maxLen = allRows.length ? Math.max(...allRows.map(r => stripTrailingCr(r.text).length)) : 0;
+
+  if (!b.hunks.length) {
+    const emptyMsg = b.status === "rename"
+      ? (english ? "File renamed with no textual changes." : "Файл перейменовано без текстових змін.")
+      : b.status === "mode"
+        ? (english ? `File mode changed only${modeInfo ? `: ${modeInfo}` : ""}.` : `Змінено лише права доступу${modeInfo ? `: ${modeInfo}` : ""}.`)
+        : (english ? "No textual diff rows." : "Немає текстових рядків змін.");
+    body = `<div class="diff-empty">${escHtml(emptyMsg)}</div>`;
+  } else {
+    let src = "";
+    b.hunks.forEach((h, hi) => {
+      if (hi === 0 && (h.baseStart > 1 || h.headStart > 1)) {
+        const label = english
+          ? `⋯ before base ${h.baseStart} / head ${h.headStart}`
+          : `⋯ пропущено до base ${h.baseStart} / head ${h.headStart}`;
+        src += `<div class="seglabel" data-t="${escHtml(label)}"></div>`;
+      } else if (hi > 0) {
+        const prev = b.hunks[hi - 1]!;
+        const prevBEnd = prev.baseStart + prev.baseLines;
+        const prevHEnd = prev.headStart + prev.headLines;
+        const bSkip = Math.max(0, h.baseStart - prevBEnd);
+        const hSkip = Math.max(0, h.headStart - prevHEnd);
+        const label = english
+          ? `⋯ omitted (base +${bSkip}, head +${hSkip} → base ${h.baseStart}, head ${h.headStart})`
+          : `⋯ пропущено (base +${bSkip}, head +${hSkip} → base ${h.baseStart}, head ${h.headStart})`;
+        src += `<div class="seglabel gap" data-t="${escHtml(label)}"></div>`;
+      }
+      for (const row of h.rows) {
+        const hits = targets.filter(t => diffRowHit(t, b.id, row));
+        const cls = ["ln", "diff-ln", row.change === "add" ? "add" : row.change === "del" ? "del" : "ctx", hits.length && "hl"]
+          .filter(Boolean)
+          .join(" ");
+        const style = hits.length && hits[0] ? ` style="--hlc:var(--au-${hits[0].author})"` : "";
+        const tags = hits.filter(t => diffRowStartsTag(t, b.id, row)).map(tagMarkup).join("");
+        const mk = row.change === "add" ? "+" : row.change === "del" ? "−" : "";
+        const codeHtml = renderTokensHtml(row.tokens, row.text);
+        src += `<div class="${cls}"${style} data-row="${escHtml(row.rowId)}"><span class="no-b" data-nb="${row.base ?? ""}"></span><span class="no-h" data-nh="${row.head ?? ""}"></span><span class="mk" data-m="${mk}"></span><span class="code">${codeHtml}</span><span class="tags">${tags}</span></div>`;
+      }
+    });
+    const baseNoEol = Boolean(b.base?.noNewlineAtEnd);
+    const headNoEol = Boolean(b.head?.noNewlineAtEnd);
+    if (baseNoEol || headNoEol) {
+      const which = baseNoEol && headNoEol ? "base & head" : baseNoEol ? "base" : "head";
+      const eofLabel = english ? `No newline at end of file (${which})` : `Без переносу в кінці файла (${which})`;
+      src += `<div class="seglabel eof" data-t="${escHtml(eofLabel)}"></div>`;
+    }
+    body = `<div class="src" style="--srcw:${maxLen}ch">${src}</div>`;
+  }
+
+  return `<div class="bh"><span class="bid">${b.id}</span><span class="bt${b.title ? "" : " mono"}">${escHtml(headTitle)}</span><span class="bm">${escHtml(headMeta)}</span></div>${noteBlock}<div class="bb">${body}</div>${b.html ? `<div class="crefs">${scopeHtml(b.html)}</div>` : ""}`;
 }
 
 export function renderBlockPanel(
@@ -309,8 +439,8 @@ export function renderBlockPanel(
   const q = (dom.blockfilter.value || "").toLowerCase();
   const off = blocks.filter(b => !placed.has(b.id));
   const shown = off.filter(b => !q || (b.id + " " + blockLabel(b)).toLowerCase().includes(q));
-  const names = english ? { text: "text", code: "code", comment: "comment", explain: "document" }
-    : { text: "текст", code: "код", comment: "коментар", explain: "документ" };
+  const names = english ? { text: "text", code: "code", diff: "diff", comment: "comment", explain: "document" }
+    : { text: "текст", code: "код", diff: "зміни", comment: "коментар", explain: "документ" };
   dom.blocklist.innerHTML = shown
     .map(
       b =>

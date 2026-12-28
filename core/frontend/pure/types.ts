@@ -3,7 +3,7 @@ import type { CanvasState, Command, Placement, Pos, Result } from "../../state/d
 import type { LinkInput } from "../../state/dist/links.js";
 import type { FocusEntry } from "../../state/dist/address.js";
 import type { Provenance } from "../../state/dist/reading.js";
-import type { DiffChange, DiffSide, DiffStatus, TokenLine } from "../../state/dist/diff.js";
+import type { DiffChange, DiffSide, DiffStatus, Side, TokenLine } from "../../state/dist/diff.js";
 import type { MaterialUnavailableReason } from "./material.js";
 import type { Rect, Size, View } from "./geometry.js";
 
@@ -45,6 +45,8 @@ export interface CodeBlockData extends BlockBase {
   title?: string;
   path: string;
   lang: string;
+  /** True when Node already tokenized this block (absent line.tokens means plain, not legacy fallback). */
+  highlighted?: true;
   note?: string;
   stamp?: string;
   segments: CodeSegment[];
@@ -100,8 +102,7 @@ export interface DiffBlockData extends BlockBase {
   hunks: DiffHunkData[];
 }
 
-/** DiffBlockData joins this union when the page draws Diff blocks (the view's change, after the shared commit). */
-export type BlockData = CodeBlockData | CommentBlockData | ExplainBlockData;
+export type BlockData = CodeBlockData | DiffBlockData | CommentBlockData | ExplainBlockData;
 
 export interface AuthorData {
   key: string;
@@ -130,8 +131,8 @@ export interface ArrangeData {
   near: ArrangeNear[];
 }
 
-/** A gid for a whole block, [gid, a, b] for lines: the address model's page form (core/state/address.ts). */
-export type TourFocusEntry = FocusEntry;
+/** A gid for a whole block, [gid, a, b] for lines, or [gid, side, a, b] for a Diff side. */
+export type TourFocusEntry = FocusEntry | [string, Side, number, number];
 
 export interface TourStepData {
   title: string;
@@ -185,6 +186,7 @@ export interface LineTargetRef {
   key: string;
   block: string;
   whole?: false;
+  side?: Side;
   a: number;
   b: number;
 }
@@ -210,6 +212,8 @@ export interface BlockMeasure {
   w: number;
   h: number;
   lines?: Readonly<Record<number, LineBox>>;
+  /** Measured Diff lines keyed by `${side}:${n}` so base and head numbers stay separate. */
+  sideLines?: Readonly<Record<string, LineBox>>;
   /** Map from data-ref string to vertical centre of the ref chip relative to the block top. */
   chips?: Readonly<Record<string, number>>;
 }
@@ -219,7 +223,7 @@ export type ArrowSide = "comment" | "code";
 export type ArrowEnd =
   | { kind: "comment"; from: string; ref: string; author: string }
   | { kind: "block"; block: string; author: string }
-  | { kind: "code"; block: string; a: number; b: number; author: string };
+  | { kind: "code"; block: string; side?: Side; a: number; b: number; author: string };
 
 export interface PinData {
   id?: string;

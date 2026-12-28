@@ -144,7 +144,7 @@ export function autoRules(input: LayoutInput, skip: Readonly<Record<string, unkn
   const cols: string[][] = [];
   let cur: string[] = [];
   let colH = 0;
-  for (const id of ids(b => !b.group && b.kind === "code")) {
+  for (const id of ids(b => !b.group && (b.kind === "code" || b.kind === "diff"))) {
     if (cur.length && colH + H(id) > MAX_COL) {
       cols.push(cur);
       cur = [];

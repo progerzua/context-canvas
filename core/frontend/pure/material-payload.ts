@@ -36,6 +36,9 @@ export function materialPayload(block: BlockData | null, address: BlockAddress):
     }
     return unavailable("unavailable-address", `походження не збігається (${compared.reason})`);
   }
+  if (block.kind === "diff") {
+    return unavailable("unavailable-address", "Diff-блоки у Workspace ще не підтримуються");
+  }
   if (block.kind !== "code") {
     const title = block.kind === "explain" ? block.title ?? null : block.label ?? null;
     return { status: "ready", kind: "html", html: block.html, title };
