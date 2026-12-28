@@ -9,7 +9,8 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { loadReview, normalize, parseRef } from "./describe.mjs";
-import { formatWritten, qualifyMarkup } from "../state/dist/address.js";
+import { formatWritten, qualifyMarkup, asReference } from "../state/dist/address.js";
+import { rowsOfLines, indexRows, resolveRange } from "../state/dist/diff.js";
 import { resolveModel } from "./source.mjs";
 
 export const PROJECT_FORMAT = "canvas-project/1";
@@ -157,8 +158,8 @@ export function resolveProject(model, opts = {}) {
     if (l.a === undefined || !l.to.includes("/") || l.from.includes("/")) continue;   // in-namespace lines were checked above
     const t = byGid.get(l.to);
     if (t?.unresolved) continue;
-    const shown = new Set(t.segments.flatMap(s => s.lines.map(x => x.n)));
-    const miss = []; for (let n = l.a; n <= l.b; n++) if (!shown.has(n)) miss.push(n);
+    const res = resolveRange(asReference({ block: l.to, a: l.a, b: l.b }), indexRows(l.to, "lines", rowsOfLines(t.segments)));
+    const miss = !res.ok && res.reason === "missing" ? res.missing : [];
     if (miss.length) errors.push(`${l.via}: ${formatWritten({ block: l.to, a: l.a, b: l.b })} — line${miss.length > 1 ? "s" : ""} ${miss.join(", ")} not shown in ${l.to}`);
   }
   return errors;

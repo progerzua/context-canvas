@@ -7,8 +7,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { LINE_KINDS } from "./describe.mjs";
-import { formatWritten } from "../state/dist/address.js";
-import { normalizeDiff } from "../state/dist/diff.js";
+import { formatWritten, asReference } from "../state/dist/address.js";
+import { normalizeDiff, rowsOfLines, rowsOfDiff, indexRows, resolveRange, shownRuns } from "../state/dist/diff.js";
 import { readGitDiff } from "./diff-git.mjs";
 
 export const MAX_CAPTION_SENTENCES = 3;
@@ -153,8 +153,12 @@ export function resolveModel(model, opts = {}) {
 
   // ── links and tours: the lines they name must be shown in the target block ──
   const byId = Object.fromEntries(model.blocks.map(b => [b.id, b]));
-  // Every line of the range must be shown, not only its ends: C1:1-5 over segments 1–1 and 5–5 is an error.
-  const shownSet = Object.fromEntries(model.blocks.filter(b => LINE_KINDS.has(b.kind) && b.segments).map(b => [b.id, new Set(b.segments.flatMap(s => s.lines.map(l => l.n)))]));
+  // Every line of the range must be shown on its side, not only its ends: C1:1-5 over segments 1–1 and 5–5 is an
+  // error. One resolver (core/state/diff.ts) answers for Code, Text and Diff, from the rows each block shows.
+  const rowsOf = Object.fromEntries(model.blocks.flatMap(b =>
+    LINE_KINDS.has(b.kind) && b.segments ? [[b.id, { rows: rowsOfLines(b.segments), model: "lines" }]]
+      : b.kind === "diff" && b.diff ? [[b.id, { rows: rowsOfDiff(b.diff), model: "sides" }]] : []));
+  const indexes = Object.fromEntries(Object.entries(rowsOf).map(([id, v]) => [id, indexRows(id, v.model, v.rows)]));
   const runs = ns => {                                    // [3,4,5,9] -> "3–5, 9"
     const out = [];
     for (const n of ns) { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); }
@@ -162,13 +166,12 @@ export function resolveModel(model, opts = {}) {
   };
   const lineErr = (via, r) => {
     const t = byId[r.block];
-    if (r.a === undefined || !t || !LINE_KINDS.has(t.kind) || t.unresolved) return;
-    const miss = [];
-    for (let n = r.a; n <= r.b; n++) if (!shownSet[r.block].has(n)) miss.push(n);
-    if (miss.length) {
-      const have = t.segments.map(s => `${s.start}–${s.lines.at(-1)?.n ?? s.start}`).join(", ");
-      err(via, `${formatWritten(r)} — ${miss.length > 1 ? `lines ${runs(miss)} are` : `line ${miss[0]} is`} not shown in ${r.block} (it shows ${have})`);
-    }
+    if (r.a === undefined || !t || t.unresolved || !indexes[r.block]) return;
+    const res = resolveRange(asReference(r), indexes[r.block]);
+    if (res.ok || res.reason !== "missing") return;        // a range ending before it starts, or a missing side: reported by describe
+    const miss = res.missing;
+    const have = t.kind === "diff" ? `${r.side} ${shownRuns(rowsOf[r.block].rows, r.side) || "no lines"}` : t.segments.map(s => `${s.start}–${s.lines.at(-1)?.n ?? s.start}`).join(", ");
+    err(via, `${formatWritten(r)} — ${miss.length > 1 ? `lines ${runs(miss)} are` : `line ${miss[0]} is`} not shown in ${r.block} (it shows ${have})`);
   };
   for (const l of model.links) lineErr(l.via, l);
   if (model.arrange) for (const n of model.arrange.near) lineErr(n.via, n);

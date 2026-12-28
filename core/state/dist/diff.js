@@ -1,3 +1,4 @@
+import { checkFor, lineKey } from "./address.js";
 /** The rowId of a row from its numbers (the one place that writes it). */
 export function rowIdOf(base, head) {
     if (base !== null && head !== null)
@@ -215,4 +216,59 @@ export function normalizeDiff(pair, select) {
         shown = hunks.filter((_, k) => keep.has(k));
     }
     return { model: { status, origin: pair.origin, base, head, hunks: shown }, problems: [] };
+}
+// ---------- visible rows, their index and the one range resolver (Code, Text and Diff) ----------
+/** The rows of a Code or Text block: one per shown line, rowId "n<line>", address (null, line). */
+export function rowsOfLines(segments) {
+    return segments.flatMap(s => s.lines.map(l => ({ rowId: `n${l.n}`, addresses: [{ side: null, n: l.n }], text: l.text, change: l.added ? "added" : "plain" })));
+}
+/** The rows of a Diff block, hunk after hunk: a context row has two addresses, base and head. */
+export function rowsOfDiff(model) {
+    return model.hunks.flatMap(h => h.rows.map(r => ({
+        rowId: r.rowId,
+        addresses: [...(r.base !== null ? [{ side: "base", n: r.base }] : []), ...(r.head !== null ? [{ side: "head", n: r.head }] : [])],
+        text: r.text,
+        change: r.change,
+    })));
+}
+export function indexRows(block, model, rows) {
+    const byKey = new Map(), order = new Map();
+    rows.forEach((r, i) => {
+        order.set(r.rowId, i);
+        for (const a of r.addresses)
+            byKey.set(lineKey(block, a.side, a.n), r.rowId);
+    });
+    return { block, model, rows: byKey, order };
+}
+export function resolveRange(ref, index) {
+    const fit = checkFor(ref, index.model);
+    if (fit)
+        return { ok: false, reason: fit };
+    if (ref.kind === "whole")
+        return { ok: true, rows: [] };
+    const side = ref.kind === "side-lines" ? ref.side : null;
+    const rows = new Set(), missing = [];
+    for (let n = ref.a; n <= ref.b; n++) {
+        const id = index.rows.get(lineKey(index.block, side, n));
+        if (id === undefined)
+            missing.push(n);
+        else
+            rows.add(id);
+    }
+    if (missing.length)
+        return { ok: false, reason: "missing", missing };
+    return { ok: true, rows: [...rows].sort((x, y) => index.order.get(x) - index.order.get(y)) };
+}
+/** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
+export function shownRuns(rows, side) {
+    const ns = rows.flatMap(r => r.addresses.filter(a => a.side === side).map(a => a.n)).sort((a, b) => a - b);
+    const out = [];
+    for (const n of ns) {
+        const r = out.at(-1);
+        if (r && n === r[1] + 1)
+            r[1] = n;
+        else
+            out.push([n, n]);
+    }
+    return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
 }

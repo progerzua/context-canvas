@@ -9,7 +9,8 @@
 //   base only     a line the change removes
 //   head only     a line the change adds
 // A replacement is a removal and an addition: two rows, two addresses (D1:base:121, D1:head:121).
-import type { Side } from "./address.js";
+import type { AnyReference, FitError, LineModel, Side } from "./address.js";
+import { checkFor, lineKey } from "./address.js";
 
 export type { Side };
 
@@ -345,4 +346,72 @@ export function normalizeDiff(pair: DiffPairInput, select?: unknown): { model: D
     shown = hunks.filter((_, k) => keep.has(k));
   }
   return { model: { status, origin: pair.origin, base, head, hunks: shown }, problems: [] };
+}
+
+// ---------- visible rows, their index and the one range resolver (Code, Text and Diff) ----------
+
+
+/** The rows of a Code or Text block: one per shown line, rowId "n<line>", address (null, line). */
+export function rowsOfLines(segments: readonly { lines: readonly { n: number; text: string; added?: boolean }[] }[]): VisibleRow[] {
+  return segments.flatMap(s => s.lines.map(l => ({ rowId: `n${l.n}`, addresses: [{ side: null, n: l.n }], text: l.text, change: l.added ? "added" as const : "plain" as const })));
+}
+
+/** The rows of a Diff block, hunk after hunk: a context row has two addresses, base and head. */
+export function rowsOfDiff(model: Pick<DiffModel, "hunks">): VisibleRow[] {
+  return model.hunks.flatMap(h => h.rows.map(r => ({
+    rowId: r.rowId,
+    addresses: [...(r.base !== null ? [{ side: "base" as const, n: r.base }] : []), ...(r.head !== null ? [{ side: "head" as const, n: r.head }] : [])],
+    text: r.text,
+    change: r.change,
+  })));
+}
+
+/** The index of a block's visible rows: (side, n) → rowId by lineKey, and each row's place in the block. */
+export interface RowIndex {
+  block: string;
+  model: LineModel;
+  rows: ReadonlyMap<string, string>;
+  order: ReadonlyMap<string, number>;
+}
+
+export function indexRows(block: string, model: LineModel, rows: readonly VisibleRow[]): RowIndex {
+  const byKey = new Map<string, string>(), order = new Map<string, number>();
+  rows.forEach((r, i) => {
+    order.set(r.rowId, i);
+    for (const a of r.addresses) byKey.set(lineKey(block, a.side, a.n), r.rowId);
+  });
+  return { block, model, rows: byKey, order };
+}
+
+/**
+ * The rows an address names in a block, in the block's order, or why not. Every number of the range must be shown
+ * on its side (no gap is bridged, no neighbour stands in). A whole block names no particular row. A context row named
+ * by base and by head is one row; base 121–122 skips the head lines added between them.
+ */
+export type Resolution =
+  | { ok: true; rows: string[] }
+  | { ok: false; reason: FitError }
+  | { ok: false; reason: "missing"; missing: number[] };
+
+export function resolveRange(ref: AnyReference, index: RowIndex): Resolution {
+  const fit = checkFor(ref, index.model);
+  if (fit) return { ok: false, reason: fit };
+  if (ref.kind === "whole") return { ok: true, rows: [] };
+  const side = ref.kind === "side-lines" ? ref.side : null;
+  const rows = new Set<string>(), missing: number[] = [];
+  for (let n = ref.a; n <= ref.b; n++) {
+    const id = index.rows.get(lineKey(index.block, side, n));
+    if (id === undefined) missing.push(n);
+    else rows.add(id);
+  }
+  if (missing.length) return { ok: false, reason: "missing", missing };
+  return { ok: true, rows: [...rows].sort((x, y) => index.order.get(x)! - index.order.get(y)!) };
+}
+
+/** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
+export function shownRuns(rows: readonly VisibleRow[], side: Side | null): string {
+  const ns = rows.flatMap(r => r.addresses.filter(a => a.side === side).map(a => a.n)).sort((a, b) => a - b);
+  const out: [number, number][] = [];
+  for (const n of ns) { const r = out.at(-1); if (r && n === r[1] + 1) r[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`)).join(", ");
 }

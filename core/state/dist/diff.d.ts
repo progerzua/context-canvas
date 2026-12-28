@@ -1,4 +1,4 @@
-import type { Side } from "./address.js";
+import type { AnyReference, FitError, LineModel, Side } from "./address.js";
 export type { Side };
 /** One side of a frozen pair. sha: a full commit SHA if the author knows it (supplied, not verified). */
 export interface DiffSideInput {
@@ -170,3 +170,40 @@ export declare function normalizeDiff(pair: DiffPairInput, select?: unknown): {
     model: DiffModel | null;
     problems: DiffProblem[];
 };
+/** The rows of a Code or Text block: one per shown line, rowId "n<line>", address (null, line). */
+export declare function rowsOfLines(segments: readonly {
+    lines: readonly {
+        n: number;
+        text: string;
+        added?: boolean;
+    }[];
+}[]): VisibleRow[];
+/** The rows of a Diff block, hunk after hunk: a context row has two addresses, base and head. */
+export declare function rowsOfDiff(model: Pick<DiffModel, "hunks">): VisibleRow[];
+/** The index of a block's visible rows: (side, n) → rowId by lineKey, and each row's place in the block. */
+export interface RowIndex {
+    block: string;
+    model: LineModel;
+    rows: ReadonlyMap<string, string>;
+    order: ReadonlyMap<string, number>;
+}
+export declare function indexRows(block: string, model: LineModel, rows: readonly VisibleRow[]): RowIndex;
+/**
+ * The rows an address names in a block, in the block's order, or why not. Every number of the range must be shown
+ * on its side (no gap is bridged, no neighbour stands in). A whole block names no particular row. A context row named
+ * by base and by head is one row; base 121–122 skips the head lines added between them.
+ */
+export type Resolution = {
+    ok: true;
+    rows: string[];
+} | {
+    ok: false;
+    reason: FitError;
+} | {
+    ok: false;
+    reason: "missing";
+    missing: number[];
+};
+export declare function resolveRange(ref: AnyReference, index: RowIndex): Resolution;
+/** The numbers a block shows on a side (null: one numbering), as runs "118–124, 130": for messages. */
+export declare function shownRuns(rows: readonly VisibleRow[], side: Side | null): string;
