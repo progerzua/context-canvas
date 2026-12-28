@@ -364,7 +364,7 @@ export function createGestures(opts: GesturesOptions): GesturesController {
         if (!r.intersectsNode(ln)) return false;
         if (r.endContainer === ln && r.endOffset === 0) return false;
         const c = ln.querySelector<HTMLElement>(".code");
-        if (c && r.endContainer === c && r.endOffset === 0 && r.startContainer !== c) return false;
+        if (c && r.endContainer === c && r.endOffset === 0 && r.startContainer !== c && (c.textContent || "").length > 0) return false;
         return true;
       });
       if (!lines.length) return;

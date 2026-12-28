@@ -85,8 +85,8 @@ const { chrome, first } = await launch(0, "diff-copy");
 
 async function saveShot(send, name) {
   if (!shotsDir) return;
-  const { data } = await send("Page.captureScreenshot", { format: "png" });
-  writeFileSync(join(shotsDir, name), Buffer.from(data, "base64"));
+  const res = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(join(shotsDir, name), Buffer.from(res.result.data, "base64"));
 }
 
 try {
@@ -142,12 +142,19 @@ try {
   R.check("D1 carries 3 tags for Q1 (2 on b121, 1 on h121)", tagCount === 3, String(tagCount));
   for (let k = 0; k < tagCount; k++) {
     await key("Escape");
+    // Wait for any previous goTo animation to finish, then frame Q1 + D1 cleanly.
+    for (let i = 0, last = ""; i < 40; i++) {
+      await sleep(50);
+      const v = await ev("`${view.x},${view.y},${view.s}`");
+      if (v === last) break;
+      last = v;
+    }
     await ev("fit(['Q1', 'D1']); 1");
-    await sleep(300);
+    await sleep(100);
     await ev("document.querySelectorAll('#b-Q1 .ref').forEach(c => c.classList.remove('flash')); 1");
     const pt = await ev(`(() => { const e = document.querySelectorAll('#b-D1 .tag[data-t="Q1"]')[${k}], r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, ref: e.dataset.ref }; })()`);
     await click(pt.x, pt.y);
-    const btn = await ev("(() => { const b = [...document.querySelectorAll('#arrowmenu button')].find(b => /Q1/.test(b.textContent)); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+    const btn = await ev("(() => { const m = document.getElementById('arrowmenu'); if (!m.classList.contains('open')) return null; const b = [...m.querySelectorAll('button')].find(b => /Q1/.test(b.textContent)); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
     R.check(`Diff A12 tag ${k} (${pt.ref}): menu offers Q1`, Boolean(btn));
     if (btn) {
       await click(btn.x, btn.y);

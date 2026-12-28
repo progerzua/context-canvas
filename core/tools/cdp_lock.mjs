@@ -40,8 +40,17 @@ try {
   const enFile = writeOut(enBuilt, join(dir, "en"));
   const splitFile = join(dir, "uk", "split.html");
 
-  const P = await connect(first);
-  const { ev, send, key, click } = P;
+  const splitContexts = new Map();
+  const P = await connect(first, m => {
+    if (m.method === "Runtime.executionContextCreated" && m.params.context.auxData?.isDefault) {
+      splitContexts.set(m.params.context.auxData.frameId, m.params.context.id);
+    }
+  });
+  const { ev, evIn, send, key, click } = P;
+  const pressEnter = async () => {
+    await send("Input.dispatchKeyEvent", { type: "keyDown", code: "Enter", key: "Enter", text: "\r", unmodifiedText: "\r", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", code: "Enter", key: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
+  };
 
   // --- 1. file:// standalone HTML (uk): default locked, real .bh drag pans camera, unlock -> move -> relock, mid-drag cancel, Esc, narrow ---
   R.check("file:// uk opens clean", await openClean(P, pathToFileURL(ukFile).href));
@@ -79,11 +88,11 @@ try {
   R.check("file:// Esc exits Copy -> Pan without unlocking",
     await ev("mode === 'pan' && document.querySelector('[data-role=\"lock\"]').getAttribute('aria-pressed') === 'true'"));
 
-  // Keyboard toggle: focus lock button + Space unlocks.
+  // Keyboard toggle: focus lock button + Enter unlocks.
   await ev("document.querySelector('[data-role=\"lock\"]').focus(); 1");
-  await key("Space");
+  await pressEnter();
   const unlocked = await ev(`({ pressed: document.querySelector('[data-role="lock"]').getAttribute('aria-pressed'), cursor: getComputedStyle(document.querySelector('#b-${A} .bh')).cursor })`);
-  R.check("file:// keyboard Space unlocks and switches header cursor to move",
+  R.check("file:// keyboard Enter unlocks and switches header cursor to move",
     unlocked.pressed === "false" && unlocked.cursor === "move", JSON.stringify(unlocked));
 
   // Real drag on .bh while unlocked -> moves block and saves.
@@ -132,25 +141,18 @@ try {
     enLock.pressed === "true" && enLock.text.includes("Locked") && /source files/.test(enLock.title), JSON.stringify(enLock));
 
   // --- 2. file:// split.html: two panes with independent local lock ---
-  const splitContexts = new Map();
-  const P2 = await connect(first, m => {
-    if (m.method === "Runtime.executionContextCreated" && m.params.context.auxData?.isDefault) {
-      splitContexts.set(m.params.context.auxData.frameId, m.params.context.id);
-    }
-  });
-  await P2.send("Page.enable");
-  await P2.send("Runtime.enable");
-  await P2.send("Page.navigate", { url: pathToFileURL(splitFile).href });
+  splitContexts.clear();
+  await send("Page.navigate", { url: pathToFileURL(splitFile).href });
   const waitFrames = async () => {
     const t0 = Date.now();
     while (Date.now() - t0 < 10000) {
-      const tree = await P2.send("Page.getFrameTree");
-      const kids = tree.frameTree.childFrames || [];
+      const tree = await send("Page.getFrameTree");
+      const kids = tree.result?.frameTree?.childFrames || [];
       if (kids.length === 2) {
         const c0 = splitContexts.get(kids[0].frame.id), c1 = splitContexts.get(kids[1].frame.id);
         if (c0 && c1) {
           try {
-            if ((await P2.evIn(c0, "!!window.__settled")) && (await P2.evIn(c1, "!!window.__settled"))) return [c0, c1];
+            if ((await evIn(c0, "!!window.__settled")) && (await evIn(c1, "!!window.__settled"))) return [c0, c1];
           } catch {}
         }
       }
@@ -159,22 +161,21 @@ try {
     throw new Error("split.html frames did not settle");
   };
   const [cL, cR] = await waitFrames();
-  await P2.evIn(cL, `view.s = 1; view.x = 40 - pos.${A}.x; view.y = 140 - pos.${A}.y; applyView(); 1`);
-  await P2.evIn(cR, `view.s = 1; view.x = 40 - pos.${A}.x; view.y = 140 - pos.${A}.y; applyView(); 1`);
+  await evIn(cL, `view.s = 1; view.x = 40 - pos.${A}.x; view.y = 260 - pos.${A}.y; applyView(); 1`);
+  await evIn(cR, `view.s = 1; view.x = 40 - pos.${A}.x; view.y = 260 - pos.${A}.y; applyView(); 1`);
   R.check("split.html: both panes open locked",
-    (await P2.evIn(cL, "document.querySelector('[data-role=\"lock\"]').getAttribute('aria-pressed')")) === "true" &&
-    (await P2.evIn(cR, "document.querySelector('[data-role=\"lock\"]').getAttribute('aria-pressed')")) === "true");
+    (await evIn(cL, "document.querySelector('[data-role=\"lock\"]').getAttribute('aria-pressed')")) === "true" &&
+    (await evIn(cR, "document.querySelector('[data-role=\"lock\"]').getAttribute('aria-pressed')")) === "true");
   // Unlock left pane ONLY; right pane stays locked and real drag on .bh in right pane pans right camera!
-  await P2.evIn(cL, "document.querySelector('[data-role=\"lock\"]').click(); 1");
-  const rFrameBox = await P2.ev("(() => { const r = document.querySelectorAll('iframe')[1].getBoundingClientRect(); return { x: r.left, y: r.top }; })()");
-  const rHdr = await P2.evIn(cR, `(() => { const r = document.querySelector('#b-${A} .bh').getBoundingClientRect(); return { x: r.left + 60, y: r.top + 14 }; })()`);
-  const rBefore = await P2.evIn(cR, `({ v: { x: view.x, y: view.y }, p: { x: pos.${A}.x, y: pos.${A}.y } })`);
-  await realDrag(P2.send, rFrameBox.x + rHdr.x, rFrameBox.y + rHdr.y, rFrameBox.x + rHdr.x + 80, rFrameBox.y + rHdr.y + 40);
-  const rAfter = await P2.evIn(cR, `({ v: { x: view.x, y: view.y }, p: { x: pos.${A}.x, y: pos.${A}.y }, pressed: document.querySelector('[data-role="lock"]').getAttribute('aria-pressed') })`);
+  await evIn(cL, "document.querySelector('[data-role=\"lock\"]').click(); 1");
+  const rFrameBox = await ev("(() => { const r = document.querySelectorAll('iframe')[1].getBoundingClientRect(); return { x: r.left, y: r.top }; })()");
+  const rHdr = await evIn(cR, `(() => { const r = document.querySelector('#b-${A} .bh').getBoundingClientRect(); return { x: r.left + 60, y: r.top + 14 }; })()`);
+  const rBefore = await evIn(cR, `({ v: { x: view.x, y: view.y }, p: { x: pos.${A}.x, y: pos.${A}.y } })`);
+  await realDrag(send, rFrameBox.x + rHdr.x, rFrameBox.y + rHdr.y, rFrameBox.x + rHdr.x + 80, rFrameBox.y + rHdr.y + 40);
+  const rAfter = await evIn(cR, `({ v: { x: view.x, y: view.y }, p: { x: pos.${A}.x, y: pos.${A}.y }, pressed: document.querySelector('[data-role="lock"]').getAttribute('aria-pressed') })`);
   R.check("split.html: unlocking left leaves right locked; right .bh drag pans right camera only",
     rAfter.pressed === "true" && Math.round(rAfter.v.x - rBefore.v.x) === 80 && rAfter.p.x === rBefore.p.x,
     JSON.stringify({ rBefore, rAfter }));
-  P2.ws.close();
 
   // --- 3. HTTP opaque origin (embedded-review.ts: LocalStore + port under exact CSP beta.3, ?split=1) ---
   const htmlBytes = readFileSync(enFile);
@@ -189,12 +190,21 @@ try {
   await once(server, "listening");
   const baseUrl = `http://127.0.0.1:${server.address().port}/review?split=1`;
 
-  await P.send("Page.navigate", { url: baseUrl });
+  splitContexts.clear();
+  await send("Page.navigate", { url: baseUrl });
+  let embCtx = null;
   for (let i = 0; i < 150; i++) {
-    if (await ev("Boolean(window.__settled && document.querySelectorAll('body.embedded-review > section.canvas-root').length === 2)")) break;
+    const tree = await send("Page.getFrameTree");
+    const fid = tree.result?.frameTree?.frame?.id;
+    const ctx = fid ? splitContexts.get(fid) : null;
+    if (ctx && (await evIn(ctx, "Boolean(window.__settled && document.querySelectorAll('body.embedded-review > section.canvas-root').length === 2)").catch(() => false))) {
+      embCtx = ctx;
+      break;
+    }
     await sleep(60);
   }
-  const emb = await ev(`(() => {
+  const evEmb = expr => evIn(embCtx, expr);
+  const emb = await evEmb(`(() => {
     const secs = [...document.querySelectorAll('body.embedded-review > section.canvas-root')];
     return {
       origin: window.origin,
@@ -207,14 +217,14 @@ try {
     JSON.stringify(emb));
 
   // Real drag on pane 0 .bh while locked -> world transform (camera) moves, block left/top unchanged!
-  const p0Hdr = await ev(`(() => {
+  const p0Hdr = await evEmb(`(() => {
     const s = document.querySelectorAll('body.embedded-review > section.canvas-root')[0];
     const b = s.querySelector('.block[data-block="${A}"]');
     const r = b.querySelector('.bh').getBoundingClientRect();
     return { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, left: b.style.left, top: b.style.top, world: s.querySelector('[data-role="world"]').style.transform };
   })()`);
   await realDrag(send, p0Hdr.x, p0Hdr.y, p0Hdr.x + 80, p0Hdr.y + 40);
-  const p0AfterLocked = await ev(`(() => {
+  const p0AfterLocked = await evEmb(`(() => {
     const s = document.querySelectorAll('body.embedded-review > section.canvas-root')[0];
     const b = s.querySelector('.block[data-block="${A}"]');
     return { left: b.style.left, top: b.style.top, world: s.querySelector('[data-role="world"]').style.transform };
@@ -224,16 +234,16 @@ try {
     JSON.stringify({ p0Hdr, p0AfterLocked }));
 
   // Unlock pane 0 -> real drag on .bh moves block in shared LocalStore (both panes update!), pane 1 stays locked.
-  const p0LockPt = await ev("(() => { const r = document.querySelectorAll('body.embedded-review > section.canvas-root')[0].querySelector('[data-role=\"lock\"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+  const p0LockPt = await evEmb("(() => { const r = document.querySelectorAll('body.embedded-review > section.canvas-root')[0].querySelector('[data-role=\"lock\"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
   await click(p0LockPt.x, p0LockPt.y);
-  const p0Hdr2 = await ev(`(() => {
+  const p0Hdr2 = await evEmb(`(() => {
     const s = document.querySelectorAll('body.embedded-review > section.canvas-root')[0];
     const r = s.querySelector('.block[data-block="${A}"] .bh').getBoundingClientRect();
     return { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2 };
   })()`);
   await realDrag(send, p0Hdr2.x, p0Hdr2.y, p0Hdr2.x + 90, p0Hdr2.y + 45);
   await sleep(120);
-  const embMoved = await ev(`(() => {
+  const embMoved = await evEmb(`(() => {
     const secs = [...document.querySelectorAll('body.embedded-review > section.canvas-root')];
     return {
       locks: secs.map(s => s.querySelector('[data-role="lock"]')?.getAttribute('aria-pressed')),
@@ -247,14 +257,14 @@ try {
 
   // Relock pane 0 -> block stays moved, next .bh drag pans camera.
   await click(p0LockPt.x, p0LockPt.y);
-  const p0Hdr3 = await ev(`(() => {
+  const p0Hdr3 = await evEmb(`(() => {
     const s = document.querySelectorAll('body.embedded-review > section.canvas-root')[0];
     const b = s.querySelector('.block[data-block="${A}"]');
     const r = b.querySelector('.bh').getBoundingClientRect();
     return { x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, left: b.style.left, world: s.querySelector('[data-role="world"]').style.transform };
   })()`);
   await realDrag(send, p0Hdr3.x, p0Hdr3.y, p0Hdr3.x - 60, p0Hdr3.y - 30);
-  const p0Relocked = await ev(`(() => {
+  const p0Relocked = await evEmb(`(() => {
     const s = document.querySelectorAll('body.embedded-review > section.canvas-root')[0];
     const b = s.querySelector('.block[data-block="${A}"]');
     return { left: b.style.left, world: s.querySelector('[data-role="world"]').style.transform };
@@ -267,8 +277,9 @@ try {
   P.ws.close();
 } catch (e) { R.error(e); }
 finally {
+  chrome.kill();
+  server?.closeAllConnections?.();
   server?.close();
   const ok = R.print();
-  chrome.kill();
-  process.exitCode = ok ? 0 : 1;
+  process.exit(ok ? 0 : 1);
 }
