@@ -1,4 +1,5 @@
 examples/fixture/repo/
+core/test/fixtures/diff-pair/repo/
 examples/*/out/
 node_modules/
 .DS_Store

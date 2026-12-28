@@ -1,0 +1,195 @@
+{
+  "format": "canvas-review/1.1",
+  "id": "diff-pair",
+  "title": "Diff reference pair",
+  "sources": {
+    "main": {
+      "repo": "repo",
+      "base": "v-base",
+      "head": "v-head"
+    }
+  },
+  "authors": {
+    "reviewer": {
+      "name": "Reviewer"
+    }
+  },
+  "blocks": [
+    {
+      "id": "D1",
+      "kind": "diff",
+      "path": "svc/jobs.py",
+      "select": [
+        {
+          "side": "base",
+          "from": 121,
+          "to": 121
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "kind": "diff",
+      "title": "The same change, frozen",
+      "base": {
+        "path": "svc/jobs.py",
+        "sha": "405246640ba08cf8bb0ec9493a47e5e25667d137"
+      },
+      "head": {
+        "path": "svc/jobs.py",
+        "sha": "139ef48b883e687a96e9552f63dd087dec43af04"
+      },
+      "hunks": [
+        {
+          "baseStart": 118,
+          "baseLines": 7,
+          "headStart": 118,
+          "headLines": 9,
+          "rows": [
+            {
+              "base": 118,
+              "head": 118,
+              "text": "    step_117 = compute(117)  # filler 117"
+            },
+            {
+              "base": 119,
+              "head": 119,
+              "text": "    step_118 = compute(118)  # filler 118"
+            },
+            {
+              "base": 120,
+              "head": 120,
+              "text": "    step_119 = compute(119)  # filler 119"
+            },
+            {
+              "base": 121,
+              "head": null,
+              "text": "    if not user.can_run(job): raise PermissionError(job.id)"
+            },
+            {
+              "base": null,
+              "head": 121,
+              "text": "    job.start()"
+            },
+            {
+              "base": null,
+              "head": 122,
+              "text": "    audit(job, user)"
+            },
+            {
+              "base": null,
+              "head": 123,
+              "text": "    notify(user)"
+            },
+            {
+              "base": 122,
+              "head": 124,
+              "text": "    tail_1 = compute(1)  # filler 1"
+            },
+            {
+              "base": 123,
+              "head": 125,
+              "text": "    tail_2 = compute(2)  # filler 2"
+            },
+            {
+              "base": 124,
+              "head": 126,
+              "text": "    tail_3 = compute(3)  # filler 3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q1",
+      "kind": "comment",
+      "author": "reviewer",
+      "label": "Check removed",
+      "html": "<p>The check was here: [[D1:base:121|base 121]]. Now the job starts at once: [[D1:head:121|head 121]]. Context: [[D1:base:122|base 122]] is [[D1:head:124|head 124]].</p>"
+    },
+    {
+      "id": "D3",
+      "kind": "diff",
+      "path": "svc/cancel.py"
+    },
+    {
+      "id": "D4",
+      "kind": "diff",
+      "path": "svc/new.py"
+    },
+    {
+      "id": "D5",
+      "kind": "diff",
+      "path": "svc/old.py"
+    },
+    {
+      "id": "D6",
+      "kind": "diff",
+      "path": "svc/eof.txt"
+    },
+    {
+      "id": "D7",
+      "kind": "diff",
+      "path": "svc/crlf.py"
+    },
+    {
+      "id": "D8",
+      "kind": "diff",
+      "path": "svc/multi.py",
+      "select": [
+        {
+          "side": "head",
+          "from": 28,
+          "to": 28
+        }
+      ]
+    },
+    {
+      "id": "D9",
+      "kind": "diff",
+      "paths": {
+        "base": "svc/before_name.py",
+        "head": "svc/after_name.py"
+      }
+    },
+    {
+      "id": "D10",
+      "kind": "diff",
+      "paths": {
+        "base": "svc/same_name.py",
+        "head": "svc/moved_name.py"
+      }
+    },
+    {
+      "id": "D11",
+      "kind": "diff",
+      "path": "svc/run.sh"
+    },
+    {
+      "id": "D12",
+      "kind": "diff",
+      "path": "docs/нотатки план.md"
+    }
+  ],
+  "tours": [
+    {
+      "id": "change",
+      "title": "The change",
+      "steps": [
+        {
+          "focus": [
+            "D1:base:121"
+          ],
+          "caption": "The permission check is removed."
+        },
+        {
+          "focus": [
+            "D1:head:121-123",
+            "Q1"
+          ],
+          "caption": "The job starts, then audit and notify."
+        }
+      ]
+    }
+  ]
+}
