@@ -10,7 +10,7 @@
   - **Diff rows:** each side of a hunk is highlighted on its own, and a context row shows how head reads it.
   - **Focus:** an arrow's focus on a Diff row is an author bar and a tint on the line numbers, so the green or red of the change stays visible.
   - **Size, the price of the full catalog:**
-    - the prebuilt `canvas-build.mjs` grows from 444,759 to 1,370,185 bytes;
+    - the prebuilt `canvas-build.mjs` grows from 444,759 to 1,370,484 bytes;
     - a page carries its token data: the English Agent Hub example grows from 392,162 to 437,826 bytes (+11.6 %).
 - **Reading lock:** static reviews open in Pan with blocks locked; a lock button next to the modes unlocks dragging by the header. The Workspace is unchanged, including canvases opened inside the offline start pages of `workspace.mjs` and `projects.mjs`.
 - **Copy** on a static review page keeps empty lines and gives one newline per CRLF line, without numbers or marks. Copying in the Workspace is unchanged.
