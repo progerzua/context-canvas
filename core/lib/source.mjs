@@ -58,10 +58,12 @@ export function resolveModel(model, opts = {}) {
     }
     if (!s.repo || !existsSync(s.repo)) { failSource(s.name, at, `repository not found: ${s.repo}`); continue; }
     const git = gitIn(s.repo);
-    let missedBase = null;
+    let missedBase = null, noGit = null;
     const rev = (r, field) => {
       try { return git("rev-parse", "--verify", "--quiet", `${r}^{commit}`).trim(); }
-      catch {
+      catch (e) {
+        // git did not run at all (not on PATH, not executable): no ref was looked up, so none is reported missing.
+        if (e.status === null || e.status === undefined) { noGit = e.code || firstLine(e); return null; }
         const msg = `"${r}" is not a commit in ${s.repo}`;
         // A deleted base after a merge still leaves the head readable. Strict mode reports it.
         if (field === "base") { missedBase = `${at}.base: ${msg}`; if (!partial) failSource(s.name, `${at}.base`, msg); return null; }
@@ -69,7 +71,9 @@ export function resolveModel(model, opts = {}) {
         return null;
       }
     };
-    const head = rev(s.head, "head"), base = s.base ? rev(s.base, "base") : null;
+    const head = rev(s.head, "head");
+    if (noGit) { failSource(s.name, at, `git could not be started (${noGit}): a git source needs git on PATH`); continue; }
+    const base = s.base ? rev(s.base, "base") : null;
     if (!head || (s.base && !base && !partial)) continue;
     s.headSha = head; s.baseSha = base;
     if (missedBase) s.baseNote = missedBase;
