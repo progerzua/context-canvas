@@ -4,6 +4,22 @@
 //
 // A side-aware block (a future diff) has two numberings and a context row with two addresses. Its index
 // (gid, side, n) → row, keyed by lineKey of core/state/address.ts, belongs here, next to lineEl and linesIn.
+//
+// A chip's data-ref stays as its author wrote it ("C3:10-10", " C3:10"); a target carries the canonical address
+// ("C3:10"). Chips and tags are matched by the address they name, not by their text.
+import { formatWritten, readReference } from "../state/dist/address.js";
+
+/** The canonical address a data-ref names ("C3:10-10" and " C3:10" → "C3:10"), or null when it names none. */
+export function refKey(text: string | null | undefined): string | null {
+  const w = typeof text === "string" ? readReference(text) : null;
+  return w ? formatWritten(w) : null;
+}
+
+/** Whether two data-ref texts name the same address. */
+export function sameRef(x: string | null | undefined, y: string | null | undefined): boolean {
+  const k = refKey(x);
+  return k !== null && k === refKey(y);
+}
 
 /** The element of line n of a block (any element marked data-line="n"), or null. */
 export function lineEl(block: HTMLElement | undefined, n: number): HTMLElement | null {
@@ -25,17 +41,17 @@ export function linesIn(block: HTMLElement, a: number, b: number): HTMLElement[]
   return out;
 }
 
-/** The first element of a block whose data-ref is exactly ref (the anchor an arrow starts from), or null. */
+/** The first element of a block whose data-ref names the address ref (the anchor an arrow starts from), or null. */
 export function refAnchor(block: HTMLElement | undefined, ref: string): HTMLElement | null {
-  return block?.querySelector<HTMLElement>(`[data-ref="${ref}"]`) ?? null;
+  return block ? [...block.querySelectorAll<HTMLElement>("[data-ref]")].find(el => sameRef(el.dataset.ref, ref)) ?? null : null;
 }
 
-/** The first link chip (.ref) of a block whose data-ref is exactly ref. */
+/** The first link chip (.ref) of a block whose data-ref names the address ref. */
 export function refChip(block: HTMLElement, ref: string): HTMLElement | undefined {
-  return [...block.querySelectorAll<HTMLElement>(".ref")].find(c => c.dataset.ref === ref);
+  return [...block.querySelectorAll<HTMLElement>(".ref")].find(c => sameRef(c.dataset.ref, ref));
 }
 
-/** The tags a link from block `from`, written as ref, leaves on the lines of a target block. */
+/** The tags a link from block `from` to the address ref leaves on the lines of a target block. */
 export function tagsFor(block: HTMLElement, from: string, ref: string): HTMLElement[] {
-  return [...block.querySelectorAll<HTMLElement>(`.tag[data-t="${from}"]`)].filter(tag => tag.dataset.ref === ref);
+  return [...block.querySelectorAll<HTMLElement>(`.tag[data-t="${from}"]`)].filter(tag => sameRef(tag.dataset.ref, ref));
 }

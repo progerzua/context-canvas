@@ -9,7 +9,7 @@
 // (parseTargets, the legacy reading), so old pages still draw every arrow they drew.
 import type { BlockData, TargetRef } from "./types.js";
 import type { LinkInput } from "../../state/dist/links.js";
-import { formatWritten, markupRefs, readExactReference } from "../../state/dist/address.js";
+import { formatWritten, markupRefs, readReference } from "../../state/dist/address.js";
 import { parseTargets } from "./highlight.js";
 
 type Block = Pick<BlockData, "id" | "kind" | "html">;
@@ -30,7 +30,8 @@ export interface LinkedTargets {
 /**
  * The arrows from the page data's links. Order, as the page always drew them (it numbers the wires): block by block;
  * in a block, the line targets and then the whole-block targets, each in the order of the chips in its markup.
- * ref: the chip's data-ref as written, so the chip and the target's tags are found by the same text.
+ * A chip is read like any written address (" C3:10", "C3:10-10" and "C3:010" name C3:10). ref: the canonical
+ * address; the chip keeps its text, and line-locator.ts finds it by the address it names.
  */
 export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkInput[]): LinkedTargets {
   const open = new Map<string, Map<string, LinkInput[]>>();
@@ -52,13 +53,14 @@ export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkI
     const author = authorOf(b);
     const lines: TargetRef[] = [], wholes: TargetRef[] = [];
     for (const chip of markupRefs(b.html)) {
-      const w = readExactReference(chip.text);
+      const w = readReference(chip.text);
       if (!w) continue;
-      const link = open.get(b.id)?.get(formatWritten(w))?.shift();
+      const key = formatWritten(w);
+      const link = open.get(b.id)?.get(key)?.shift();
       if (!link) { unlinkedChips++; continue; }
       chiplessLinks--;
-      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, block: link.to, a: link.a, b: link.b });
-      else wholes.push({ from: b.id, author, ref: chip.text, block: link.to, whole: true });
+      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: key, block: link.to, a: link.a, b: link.b });
+      else wholes.push({ from: b.id, author, ref: key, block: link.to, whole: true });
     }
     targets.push(...lines, ...wholes);
   }

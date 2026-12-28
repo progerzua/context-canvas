@@ -1,6 +1,7 @@
 // Golden parity of the page's arrows: the targets taken from PageData.links (targetsOf) are exactly the ones the
 // legacy reading of the chips' data-ref (parseTargets) gives, in the same order, on every example and fixture page,
-// and every chip of a built page has its link. Edge forms of writing an address are pinned in fixtures/address-edge.
+// and every chip of a built page has its link. Unusual writings of an address (fixtures/address-edge) are where the
+// two differ on purpose: the target is keyed by the canonical address, and a spaced ref draws its arrow.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
@@ -44,21 +45,26 @@ test("every example and fixture page: arrows from links equal the legacy chip re
   assert.ok(arrows > 50, `the corpus draws arrows (${arrows})`);
 });
 
-test("edge writings keep their old arrows: spaced refs draw none, 10-10 and 010 keep the chip text as written, code examples none", () => {
+test("edge writings: every written form of an address draws its arrow, keyed by the canonical address", () => {
   const data = review("core/test/fixtures/address-edge");
   const linked = targetsFromLinks(data.blocks, data.links);
-  assert.deepEqual(linked.targets, parseTargets(data.blocks));
-  const q1 = linked.targets.filter(t => t.from === "Q1").map(t => [t.ref, t.block, t.whole ? "whole" : `${t.a}-${t.b}`]);
-  assert.deepEqual(q1, [
-    ["C1:2-3", "C1", "2-3"], ["C1:04", "C1", "4-4"], ["C2:1", "C2", "1-1"], ["C1:5-5", "C1", "5-5"], ["C2:4", "C2", "4-4"],
-    ["C1:1", "C1", "1-1"], ["C1:7-7", "C1", "7-7"], ["C1", "C1", "whole"], ["C2", "C2", "whole"],
+  const rows = (ts, from) => ts.filter(t => t.from === from).map(t => [t.ref, t.block, t.whole ? "whole" : `${t.a}-${t.b}`]);
+  // Before (the chip's text was the key, a spaced ref drew nothing) → after (the address is the key).
+  const legacy = parseTargets(data.blocks);
+  assert.deepEqual(rows(legacy, "Q1").map(r => r[0]), ["C1:2-3", "C1:04", "C2:1", "C1:5-5", "C2:4", "C1:1", "C1:7-7", "C1", "C2"]);
+  assert.deepEqual(rows(linked.targets, "Q1"), [
+    ["C1:2-3", "C1", "2-3"], ["C1:4", "C1", "4-4"], ["C2:1", "C2", "1-1"], ["C1:5", "C1", "5-5"], ["C2:4", "C2", "4-4"],
+    ["C1:1", "C1", "1-1"], ["C1:7", "C1", "7-7"], ["C1", "C1", "whole"], ["C2", "C2", "whole"],
   ]);
-  // C1's refs: " C2:2" has no exact chip, so no arrow; "C2:3-3" keeps its text.
-  assert.deepEqual(linked.targets.filter(t => t.from === "C1").map(t => t.ref), ["C2:3-3"]);
-  // E1 (Markdown): the escaped data-ref in a code example is no chip, the [[…]] there is; the inline code one is text.
-  assert.deepEqual(linked.targets.filter(t => t.from === "E1").map(t => t.ref), ["C1:1-2", "C1:4"]);
+  assert.deepEqual(rows(legacy, "C1").map(r => r[0]), ["C2:3-3"]);
+  assert.deepEqual(rows(linked.targets, "C1"), [["C2:2", "C2", "2-2"], ["C2:3", "C2", "3-3"]], "the spaced ref \" C2:2\" now draws its arrow");
+  // E1 (Markdown): an escaped data-ref in a code example is still no chip and draws nothing; the [[…]] there is a chip.
+  assert.deepEqual(rows(linked.targets, "E1").map(r => r[0]), ["C1:1-2", "C1:4"]);
   assert.equal(linked.unlinkedChips, 0);
-  assert.equal(linked.chiplessLinks, 3, "the spaced ref, and the markup in the code example and in inline code");
+  assert.equal(linked.chiplessLinks, 2, "the markup in the code example and in inline code");
+  // The addresses themselves are the same as before, only keyed canonically, plus the one arrow that was missing.
+  const addr = t => `${t.from}>${t.block}:${t.whole ? "" : `${t.a}-${t.b}`}`;
+  assert.deepEqual(linked.targets.map(addr).filter(a => a !== "C1>C2:2-2"), legacy.map(addr));
 });
 
 // The legacy reading as it was at 3ff88c7 (core/frontend/pure/highlight.ts), kept here as the oracle of the fallback.

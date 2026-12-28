@@ -32,6 +32,21 @@ class El {
   querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
 }
 const chip = ref => new El("ref", { ref });
+
+test("refKey and sameRef: data-ref texts name addresses, however they are written", () => {
+  assert.equal(L.refKey("C1:5-5"), "C1:5");
+  assert.equal(L.refKey("C1:04"), "C1:4");
+  assert.equal(L.refKey(" C2:2"), "C2:2");
+  assert.equal(L.refKey("ns/C1"), "ns/C1");
+  assert.equal(L.refKey("nope"), null);
+  assert.equal(L.refKey(undefined), null);
+  assert.equal(L.sameRef("C1:5-5", "C1:5"), true);
+  assert.equal(L.sameRef(" C2:2", "C2:2"), true);
+  assert.equal(L.sameRef("C1:5", "C1:5-6"), false);
+  assert.equal(L.sameRef("C1", "C1:1"), false);
+  assert.equal(L.sameRef("nope", "nope"), false);
+});
+
 const ln = (n, kids = []) => new El("ln", { line: String(n) }, kids);
 const tag = (t, ref) => new El("tag", { t, ref });
 
@@ -48,18 +63,17 @@ test("lineEl, lineRows and linesIn: the rows of a block by their data-line", () 
   assert.deepEqual(L.linesIn(c3, 20, 30), []);
 });
 
-test("refAnchor, refChip and tagsFor find a link's chip and line tags by the data-ref it carries", () => {
-  const a = new El("", { ref: "C1:4" }), b = chip("C1:5"), c = chip("C2:2");
+test("refAnchor and tagsFor find chips and line tags by the address they name, not their text", () => {
+  const a = new El("", { ref: "C1:04" }), b = chip("C1:5-5"), c = chip(" C2:2");
   const q1 = new El("block", {}, [a, b, c]);
   assert.equal(L.refAnchor(q1, "C1:4"), a);
+  assert.equal(L.refAnchor(q1, "C1:5"), b);
   assert.equal(L.refAnchor(q1, "C2:2"), c);
   assert.equal(L.refAnchor(q1, "C2:3"), null);
   assert.equal(L.refAnchor(undefined, "C1:4"), null);
-  assert.equal(L.refChip(q1, "C1:5"), b);
-  assert.equal(L.refChip(q1, "C1:4"), undefined, "not a .ref chip");
-  const t1 = tag("Q1", "C1:5"), t3 = tag("Q2", "C1:5"), t4 = tag("Q1", "C1:6");
-  const c1 = new El("block", {}, [ln(5, [t1, t3]), ln(6, [t4])]);
-  assert.deepEqual(L.tagsFor(c1, "Q1", "C1:5"), [t1]);
-  assert.deepEqual(L.tagsFor(c1, "Q2", "C1:5"), [t3]);
+  const t1 = tag("Q1", "C1:5"), t2 = tag("Q1", "C1:5-5"), t3 = tag("Q2", "C1:5"), t4 = tag("Q1", "C1:6");
+  const c1 = new El("block", {}, [ln(5, [t1, t2, t3]), ln(6, [t4])]);
+  assert.deepEqual(L.tagsFor(c1, "Q1", "C1:5"), [t1, t2]);
+  assert.deepEqual(L.tagsFor(c1, "Q2", "C1:5-5"), [t3]);
   assert.deepEqual(L.tagsFor(c1, "Q3", "C1:5"), []);
 });
