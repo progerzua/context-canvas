@@ -14,6 +14,8 @@ import { rowsOfLines, indexRows, resolveRange } from "../state/dist/diff.js";
 import { resolveModel } from "./source.mjs";
 
 export const PROJECT_FORMAT = "canvas-project/1";
+// A Project (and the Workspace that reads it) does not show Diff blocks yet: refused when loaded, so nothing is written.
+const NO_DIFF = "Diff blocks are not supported in a Project yet (a Project shows code, text, explanations and comments); build the review with Diff blocks on its own";
 export const PROJECT_MODEL = "canvas-project-model/1";
 const KEY_RE = /^[a-z][a-z0-9_-]*$/;
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -62,6 +64,8 @@ export function loadProject(input, opts = {}) {
     files.set(f, w);
     const r = loadReview(f);
     if (r.errors.length) return r.errors.forEach(e => err(`${w} (${im.review})`, e));
+    const diffs = r.model.blocks.filter(b => b.kind === "diff").map(b => b.id);
+    if (diffs.length) return err(`${w} (${im.review})`, `${diffs.join(", ")}: ${NO_DIFF}`);
     // An explicit "as" must be a string: KEY_RE.test(["money"]) would coerce the array to "money" and let it
     // slip past the namespace check below.
     if (im.as !== undefined && typeof im.as !== "string") return err(`${w}.as`, `must be a string (got ${JSON.stringify(im.as)})`);
@@ -75,7 +79,9 @@ export function loadProject(input, opts = {}) {
   const importedKind = new Map();
   for (const [ns, s] of spaces) for (const b of s.model.blocks) importedKind.set(gid(ns, b.id), b.kind);
   let own = null;
-  if (raw.blocks !== undefined) {
+  const ownDiffs = Array.isArray(raw.blocks) ? raw.blocks.map((b, i) => [b, i]).filter(([b]) => isObj(b) && b.kind === "diff") : [];
+  for (const [b, i] of ownDiffs) err(`blocks[${i}]${typeof b.id === "string" ? ` (${b.id})` : ""}`, NO_DIFF);
+  if (raw.blocks !== undefined && !ownDiffs.length) {
     if (!Array.isArray(raw.blocks)) err("blocks", "must be an array");
     else if (raw.blocks.length) {
       const r = normalize({ format: "canvas-review/1", id: typeof raw.id === "string" && KEY_RE.test(raw.id) ? raw.id : "project",
