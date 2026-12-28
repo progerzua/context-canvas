@@ -22,11 +22,9 @@ export interface StepPart {
 
 export function stepItems(step: Pick<TourStepData, "focus">): StepFocusItem[] {
   return step.focus.map(f => {
-    if (Array.isArray(f) && f.length === 4) {
-      return { id: f[0], side: f[1], a: f[2], b: f[3] };
-    }
     const r = fromFocusEntry(f);
-    return r.kind === "whole" ? { id: r.block } : { id: r.block, a: r.a, b: r.b };
+    if (r.kind === "whole") return { id: r.block };
+    return r.kind === "side-lines" ? { id: r.block, side: r.side, a: r.a, b: r.b } : { id: r.block, a: r.a, b: r.b };
   });
 }
 

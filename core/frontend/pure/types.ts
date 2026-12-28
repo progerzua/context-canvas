@@ -121,6 +121,7 @@ export interface GroupData {
 export interface ArrangeNear {
   id: string;
   block: string;
+  side?: Side;
   a?: number;
   b?: number;
 }
@@ -132,7 +133,7 @@ export interface ArrangeData {
 }
 
 /** A gid for a whole block, [gid, a, b] for lines, or [gid, side, a, b] for a Diff side. */
-export type TourFocusEntry = FocusEntry | [string, Side, number, number];
+export type TourFocusEntry = FocusEntry;
 
 export interface TourStepData {
   title: string;

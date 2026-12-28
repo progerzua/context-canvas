@@ -11,27 +11,12 @@
 // canonical address ("C3:10", "D1:base:121"). A line tag carries its chip's text too (a click on it finds its own
 // arrow); tags and every chip naming the same address are matched by that address.
 import { formatWritten, lineKey, readReference, type Side } from "../state/dist/address.js";
+import { indexRows, rowsOfDiff } from "../state/dist/diff.js";
 import type { BlockData } from "./pure/types.js";
-
-// Side-qualified reference text (D1:base:121, ns/D1:head:120-122) until core/state/address.ts parses side grammar.
-const SIDE_REF_RE = /^((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+):(base|head):(\d+)(?:-(\d+))?$/;
-
-function readSideKey(text: string): string | null {
-  const m = text.trim().match(SIDE_REF_RE);
-  if (!m) return null;
-  const block = m[1]!;
-  const side = m[2]!;
-  const a = +m[3]!;
-  const b = m[4] === undefined ? a : +m[4]!;
-  return `${block}:${side}:${a === b ? a : `${a}-${b}`}`;
-}
 
 /** The canonical address a data-ref names ("C3:10-10" → "C3:10", "D1:base:121-121" → "D1:base:121"), or null. */
 export function refKey(text: string | null | undefined): string | null {
-  if (typeof text !== "string") return null;
-  const side = readSideKey(text);
-  if (side) return side;
-  const w = readReference(text);
+  const w = typeof text === "string" ? readReference(text) : null;
   return w ? formatWritten(w) : null;
 }
 
@@ -42,19 +27,14 @@ export function sameRef(x: string | null | undefined, y: string | null | undefin
 }
 
 /**
- * Build the (gid, side, n) → rowId index for every Diff block in PageData, keyed by lineKey(gid, side, n).
- * Context rows receive two keys pointing to one rowId; base/head replacements receive two distinct rowIds.
+ * Build the (gid, side, n) → rowId index for every Diff block in PageData via indexRows + rowsOfDiff
+ * (core/state/diff.ts), keyed by lineKey(gid, side, n).
  */
 export function buildRowIndex(blocks: readonly BlockData[]): Map<string, string> {
   const index = new Map<string, string>();
   for (const b of blocks) {
     if (b.kind !== "diff") continue;
-    for (const h of b.hunks) {
-      for (const r of h.rows) {
-        if (r.base !== null) index.set(lineKey(b.id, "base", r.base), r.rowId);
-        if (r.head !== null) index.set(lineKey(b.id, "head", r.head), r.rowId);
-      }
-    }
+    for (const [k, rowId] of indexRows(b.id, "sides", rowsOfDiff(b)).rows) index.set(k, rowId);
   }
   return index;
 }

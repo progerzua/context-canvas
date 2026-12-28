@@ -11,11 +11,11 @@ import { tokenizeCodeSegment, tokenizeDiffHunk } from "./highlight-node.mjs";
 
 const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The text shown on a link chip: "C1 · 8–9", "C1 · 8", "C1". */
+/** The text shown on a link chip: "C1 · 8–9", "C1 · 8", "D1 · base 121", "C1". */
 export function chipText(target) {
   const r = readReference(target);
   if (!r || r.a === undefined) return r ? r.block : target;
-  return `${r.block} · ${rangeLabel(r)}`;
+  return `${r.block} · ${r.side ? `${r.side} ` : ""}${rangeLabel(r)}`;
 }
 const refChip = target => `<span class="ref" data-ref="${escHtml(target)}">${escHtml(chipText(target))}</span>`;
 
@@ -162,15 +162,23 @@ export function pageData(model, opts = {}) {
     if (failed) o.unavailable = { reason: failed.reason, message: failed.message };
     if (b.group) o.group = b.group;
     if (b.width !== undefined) o.width = b.width;
+    const effectiveLang = (rawLang, hintPath, isText) => {
+      if (isText) return rawLang && rawLang !== "text" ? rawLang : "";
+      if (rawLang && rawLang !== "text") return rawLang;
+      // describe.mjs defaults non-.py/.md paths to "text"; let highlight-node infer from path unless .py/.md was forced to "text".
+      const e = extname(hintPath || "").toLowerCase();
+      return rawLang === "text" && (e === ".py" || e === ".md") ? "text" : "";
+    };
     if (b.kind === "code" || b.kind === "text") {
       // On the page both are line blocks (arrows to lines, clean copy, pins); a text block is marked as such.
       o.kind = "code";
       const isText = b.kind === "text";
       if (isText) o.variant = "text";
       if (b.title) o.title = b.title;
+      const hlLang = effectiveLang(b.lang, b.path, isText);
       const segments = failed ? [] : (b.segments || []).map(seg => ({
         ...seg,
-        lines: tokenizeCodeSegment(seg.lines, isText ? "text" : b.lang, { path: b.path, variant: isText ? "text" : "" }),
+        lines: tokenizeCodeSegment(seg.lines, hlLang, { path: b.path, variant: isText ? "text" : "" }),
       }));
       Object.assign(o, { path: b.path, lang: b.lang, highlighted: true, segments });
       if (b.note) o.note = b.note;
@@ -183,17 +191,19 @@ export function pageData(model, opts = {}) {
     } else if (b.kind === "diff") {
       o.provenance = null;
       if (b.title) o.title = b.title;
-      const hintPath = b.head?.path || b.base?.path || "";
-      const hunks = failed ? [] : (b.hunks || []).map(h => ({
+      const d = b.diff || b;
+      const hintPath = b.path || d.head?.path || d.base?.path || "";
+      const hlLang = effectiveLang(b.lang, hintPath, false);
+      const hunks = failed ? [] : (d.hunks || []).map(h => ({
         ...h,
-        rows: tokenizeDiffHunk(h, b.lang || "", { path: hintPath }),
+        rows: tokenizeDiffHunk(h, hlLang, { path: hintPath }),
       }));
       Object.assign(o, {
         lang: b.lang || "",
-        status: b.status,
-        origin: b.origin,
-        base: b.base ?? null,
-        head: b.head ?? null,
+        status: d.status,
+        origin: d.origin,
+        base: d.base ?? null,
+        head: d.head ?? null,
         hunks,
       });
       if (b.note) o.note = b.note;
@@ -223,7 +233,7 @@ export function pageData(model, opts = {}) {
     commitLine,
     head: git.length === 1 ? git[0].headSha.slice(0, 7) : "",
     authors, groups: model.groups, blocks, links: pageLinks(model.links), tours, layout: model.layout,
-    arrange: model.arrange && { rows: model.arrange.rows, columns: model.arrange.columns, near: model.arrange.near.map(n => ({ id: n.id, block: n.block, ...(n.a !== undefined ? { a: n.a, b: n.b } : {}) })) },
+    arrange: model.arrange && { rows: model.arrange.rows, columns: model.arrange.columns, near: model.arrange.near.map(n => ({ id: n.id, block: n.block, ...(n.side ? { side: n.side } : {}), ...(n.a !== undefined ? { a: n.a, b: n.b } : {}) })) },
   };
   return { data, errors, warnings };
 }

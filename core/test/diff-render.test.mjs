@@ -7,9 +7,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 import { tokensFit } from "../state/dist/diff.js";
+import { buildReview } from "../lib/build.mjs";
 import { pageData } from "../lib/render.mjs";
 import { tokenizeDiffHunk } from "../lib/highlight-node.mjs";
 import { renderTokensHtml, stripTrailingCr } from "../frontend/dist/pure/highlight.js";
+import { targetsOf } from "../frontend/dist/pure/targets.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const expectedFixture = JSON.parse(readFileSync(join(ROOT, "core/test/fixtures/diff-pair/expected-models.json"), "utf8"));
@@ -201,4 +203,30 @@ test("WCAG 2.1 AA contrast: every syntax token in styles.css meets >= 4.5:1 on c
       }
     }
   }
+});
+
+test("end-to-end buildReview on real diff-pair fixture: Git D1 and frozen D2 yield identical tokenized hunks, side-aware links, chips, and tour focus", () => {
+  const built = buildReview(join(ROOT, "core/test/fixtures/diff-pair/review.json"));
+  assert.deepEqual(built.errors, []);
+  const { data } = built;
+  assert.equal(data.blocks.length, 13);
+  const d1 = data.blocks.find(b => b.id === "D1");
+  const d2 = data.blocks.find(b => b.id === "D2");
+  const q1 = data.blocks.find(b => b.id === "Q1");
+  assert.equal(d1.origin, "git");
+  assert.equal(d2.origin, "frozen");
+  assert.deepEqual(d1.hunks, d2.hunks, "Git D1 and frozen D2 must produce identical tokenized hunks");
+  assert.ok(d1.hunks[0].rows.some(r => r.tokens && r.tokens.length > 0), "D1 rows carry Prism Python tokens");
+  assert.ok(q1.html.includes('data-ref="D1:base:121"') && q1.html.includes('data-ref="D1:head:121"'));
+  assert.ok(q1.html.includes("D1 · base 121") && q1.html.includes("D1 · head 121"));
+
+  const targets = targetsOf(data);
+  assert.deepEqual(targets.map(t => ({ ref: t.ref, key: t.key, side: t.side, a: t.a, b: t.b })), [
+    { ref: "D1:base:121", key: "D1:base:121", side: "base", a: 121, b: 121 },
+    { ref: "D1:head:121", key: "D1:head:121", side: "head", a: 121, b: 121 },
+    { ref: "D1:base:122", key: "D1:base:122", side: "base", a: 122, b: 122 },
+    { ref: "D1:head:124", key: "D1:head:124", side: "head", a: 124, b: 124 },
+  ]);
+  assert.deepEqual(data.tours[0].steps[0].focus, [["D1", "base", 121, 121]]);
+  assert.deepEqual(data.tours[0].steps[1].focus, [["D1", "head", 121, 123], "Q1"]);
 });

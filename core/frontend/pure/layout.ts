@@ -198,7 +198,7 @@ export function autoRules(input: LayoutInput, skip: Readonly<Record<string, unkn
           0,
         );
         want =
-          ts.reduce((s, t) => s + targetY(t, P[t.block]!, metrics[t.block]?.lines), 0) / ts.length -
+          ts.reduce((s, t) => s + targetY(t, P[t.block]!, metrics[t.block]?.lines, metrics[t.block]?.sideLines), 0) / ts.length -
           H(id) / 2;
       }
       lanes[lane]!.items.push({ id, want });
@@ -306,7 +306,7 @@ export function arrangeLayout(input: LayoutInput): Record<string, Pos> {
     const anchor =
       n.a === undefined
         ? targetPos.y
-        : targetY({ whole: false, a: n.a, b: n.b ?? n.a }, targetPos, metrics[n.block]?.lines);
+        : targetY({ whole: false, ...(n.side ? { side: n.side } : {}), a: n.a, b: n.b ?? n.a }, targetPos, metrics[n.block]?.lines, metrics[n.block]?.sideLines);
     const want = n.a === undefined ? anchor : anchor - H(n.id) / 2;
     lanes[colIdx]!.items.push({ id: n.id, want, anchor });
   }

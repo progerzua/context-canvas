@@ -105,8 +105,8 @@ export function createMeasurer(
     if (arrange) {
       for (const n of arrange.near) {
         if (n.a !== undefined) {
-          needLine(n.block, n.a);
-          needLine(n.block, n.b ?? n.a);
+          needLine(n.block, n.a, n.side);
+          needLine(n.block, n.b ?? n.a, n.side);
         }
       }
     }

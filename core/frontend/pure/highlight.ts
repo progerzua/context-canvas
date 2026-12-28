@@ -142,8 +142,11 @@ export function parseTargets(
       const w = readExactReference(text);
       if (!w) continue;
       const key = formatWritten(w);
-      if (w.a !== undefined && w.b !== undefined) targets.push({ from: b.id, author, ref: text, key, block: w.block, a: w.a, b: w.b });
-      else wholes.push({ from: b.id, author, ref: text, key, block: w.block, whole: true });
+      if (w.a !== undefined && w.b !== undefined) {
+        targets.push({ from: b.id, author, ref: text, key, block: w.block, ...(w.side ? { side: w.side } : {}), a: w.a, b: w.b });
+      } else {
+        wholes.push({ from: b.id, author, ref: text, key, block: w.block, whole: true });
+      }
     }
     targets.push(...wholes);
   }
