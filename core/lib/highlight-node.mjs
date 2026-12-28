@@ -448,7 +448,7 @@ export function tokenizeCodeSegment(lines, lang = "", opts = {}) {
 
 /**
  * Tokenize one normalized Diff hunk: each side (base, head) is tokenized separately across the whole
- * hunk, with state reset between hunks. Context rows take head tokens, falling back to base.
+ * hunk, with state reset between hunks. Context rows always take head tokens; base only colours removed rows.
  * Source text (including literal `\r` of CRLF) is preserved verbatim.
  */
 export function tokenizeDiffHunk(hunk, lang = "", opts = {}) {
@@ -469,9 +469,10 @@ export function tokenizeDiffHunk(hunk, lang = "", opts = {}) {
 
   return rows.map((r, i) => {
     let raw = null;
+    // A removed row is read on base; an added row and a context row on head, even when head colours nothing: the
+    // state of base (a comment the change removed, say) never reaches a row the reader sees as head.
     if (r.change === "del") raw = byBase.get(i);
-    else if (r.change === "add") raw = byHead.get(i);
-    else raw = styledOrUndefined(byHead.get(i), r.text) ?? byBase.get(i);
+    else raw = byHead.get(i);
     const tokens = styledOrUndefined(raw, r.text);
     return tokens ? { ...r, tokens } : { ...r };
   });
