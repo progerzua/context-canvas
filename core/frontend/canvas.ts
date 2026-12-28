@@ -17,8 +17,9 @@ import {
 } from "./bridge.js";
 import { createCamera } from "./camera.js";
 import { createGestures } from "./gestures.js";
+import type { Side } from "../state/dist/address.js";
 import { createMeasurer, relTop } from "./measure.js";
-import { lineRows, linesIn } from "./line-locator.js";
+import { buildRowIndex, lineRows, linesIn } from "./line-locator.js";
 import {
   meets,
   overlaps as pureOverlaps,
@@ -64,7 +65,7 @@ import {
 
 export type FocusTarget =
   | string
-  | { block: string; lines?: readonly [number, number] }
+  | { block: string; side?: Side; lines?: readonly [number, number] }
   | ArrowEnd;
 
 export interface FocusOptions {
@@ -261,13 +262,22 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   const liveSet = (): Set<string> => new Set(blocks.map(b => b.id).filter(live));
 
   const pos: Record<string, Pos> = {};
-  const measure = createMeasurer(els);
+  const rowIndex = buildRowIndex(blocks);
+  const measure = createMeasurer(els, rowIndex);
   const W = measure.width;
   const H = measure.height;
   const lineBox = measure.lineBox;
   const rectOf = (id: string): Rect => pureRectOf(pos[id]!, { w: W(id), h: H(id) });
-  const targetY = (t: TargetRef): number =>
-    pureTargetY(t, pos[t.block]!, t.whole ? undefined : { [t.a]: lineBox(t.block, t.a), [t.b]: lineBox(t.block, t.b) });
+  const targetY = (t: TargetRef): number => {
+    if (t.whole) return pureTargetY(t, pos[t.block]!);
+    if (t.side) {
+      return pureTargetY(t, pos[t.block]!, undefined, {
+        [`${t.side}:${t.a}`]: lineBox(t.block, t.a, t.side),
+        [`${t.side}:${t.b}`]: lineBox(t.block, t.b, t.side),
+      });
+    }
+    return pureTargetY(t, pos[t.block]!, { [t.a]: lineBox(t.block, t.a), [t.b]: lineBox(t.block, t.b) });
+  };
   const overlaps = (): [string, string][] => {
     const ids = Object.keys(pos).filter(id => Boolean(els[id]));
     return pureOverlaps(ids, Object.fromEntries(ids.map(id => [id, rectOf(id)])));
@@ -317,7 +327,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     if (!disposed) domRenderBlockPanel(dom, blocks, placed, PROJECT);
   };
   const refreshMarks = (): void => {
-    if (!disposed) domRefreshMarks(dom, blocks, targets, els, placed, PROJECT);
+    if (!disposed) domRefreshMarks(dom, blocks, targets, els, placed, PROJECT, rowIndex);
   };
 
   const camera = createCamera({
@@ -354,6 +364,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     width: W,
     height: H,
     lineBox,
+    rowIndex,
     toWorld: camera.toWorld,
     viewFor: camera.viewFor,
     currentView: () => ({ ...camera.view }),
@@ -394,19 +405,20 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
       if (!best || d < best.d) best = { id, d };
     }
     let line: string | null = null;
-    if (best && byId[best.id]?.kind === "code") {
+    const kind = best ? byId[best.id]?.kind : undefined;
+    if (best && (kind === "code" || kind === "diff")) {
       let bestDy = Infinity;
       const blockEl = els[best.id]!;
-      for (const { row, line: n } of lineRows(blockEl)) {
+      for (const { row, line: n, rowId } of lineRows(blockEl)) {
         const y = pos[best.id]!.y + relTop(row, blockEl) + row.offsetHeight / 2;
         const dy = Math.abs(y - p.y);
         if (dy < bestDy) {
           bestDy = dy;
-          line = n;
+          line = kind === "diff" ? rowId : n;
         }
       }
     }
-    return best ? `${best.d === 0 ? "in" : `near (${Math.round(best.d)} px)`} ${best.id}${line ? " L" + line : ""}` : "";
+    return best ? `${best.d === 0 ? "in" : `near (${Math.round(best.d)} px)`} ${best.id}${line ? (kind === "diff" ? " " + line : " L" + line) : ""}` : "";
   };
 
   const pinText = (p: PinData): string =>
@@ -771,11 +783,21 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
   // ---------- tour UI glue (pure math in pure/tour.ts) ----------
   const TOURS = DATA.tours || [];
   const stepMetrics = (st: TourStepData): Record<string, BlockMeasure> => {
-    const m: Record<string, BlockMeasure> = {};
+    const m: Record<string, { w: number; h: number; lines?: Record<number, { top: number; h: number }>; sideLines?: Record<string, { top: number; h: number }> }> = {};
     for (const it of stepItems(st)) {
-      const lines =
-        it.a !== undefined ? { [it.a]: lineBox(it.id, it.a), [it.b ?? it.a]: lineBox(it.id, it.b ?? it.a) } : undefined;
-      m[it.id] = { w: W(it.id), h: H(it.id), ...(lines ? { lines } : {}) };
+      const cur = (m[it.id] ||= { w: W(it.id), h: H(it.id) });
+      if (it.a !== undefined) {
+        const bNum = it.b ?? it.a;
+        if (it.side) {
+          cur.sideLines ||= {};
+          cur.sideLines[`${it.side}:${it.a}`] = lineBox(it.id, it.a, it.side);
+          cur.sideLines[`${it.side}:${bNum}`] = lineBox(it.id, bNum, it.side);
+        } else {
+          cur.lines ||= {};
+          cur.lines[it.a] = lineBox(it.id, it.a);
+          cur.lines[bNum] = lineBox(it.id, bNum);
+        }
+      }
     }
     return m;
   };
@@ -801,7 +823,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
       if (it.a !== undefined) {
         const bEl = els[it.id];
         if (!bEl) continue;
-        for (const ln of linesIn(bEl, it.a, it.b ?? it.a)) ln.classList.add("tour");
+        for (const ln of linesIn(bEl, it.a, it.b ?? it.a, it.side, rowIndex, it.id)) ln.classList.add("tour");
       }
     }
     drawWires();
@@ -1098,6 +1120,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     const b = byId[id];
     if (!b) return "code";
     if (b.kind === "comment") return b.author;
+    if (b.kind === "diff") return "code";
     return b.kind;
   };
 
@@ -1114,7 +1137,7 @@ export function mountCanvas(root: HTMLElement, inputs: CanvasMountInputs): Canva
     } else {
       if (!live(target.block) || !pos[target.block]) return false;
       end = target.lines
-        ? { kind: "code", block: target.block, a: target.lines[0], b: target.lines[1], author: authorOfBlock(target.block) }
+        ? { kind: "code", block: target.block, ...(target.side ? { side: target.side } : {}), a: target.lines[0], b: target.lines[1], author: authorOfBlock(target.block) }
         : { kind: "block", block: target.block, author: authorOfBlock(target.block) };
     }
     camera.markTouched();

@@ -8,9 +8,30 @@
 // Page data built before links were carried has no "links": then the address is read from the chip itself
 // (parseTargets, the legacy reading), so old pages still draw every arrow they drew.
 import type { BlockData, TargetRef } from "./types.js";
+import type { Side } from "../../state/dist/diff.js";
 import type { LinkInput } from "../../state/dist/links.js";
 import { formatWritten, markupRefs, readReference } from "../../state/dist/address.js";
 import { parseTargets } from "./highlight.js";
+
+type SideLinkInput = LinkInput & { side?: Side };
+const SIDE_REF_RE = /^((?:[a-z][a-z0-9_-]*\/)?[A-Z]\d+):(base|head):(\d+)(?:-(\d+))?$/;
+
+function readChipKey(text: string): string | null {
+  const m = text.trim().match(SIDE_REF_RE);
+  if (m) {
+    const block = m[1]!, side = m[2]!, a = +m[3]!, b = m[4] === undefined ? a : +m[4]!;
+    return `${block}:${side}:${a === b ? a : `${a}-${b}`}`;
+  }
+  const w = readReference(text);
+  return w ? formatWritten(w) : null;
+}
+
+function linkKey(l: SideLinkInput): string {
+  if ((l.side === "base" || l.side === "head") && l.a !== undefined && l.b !== undefined) {
+    return `${l.to}:${l.side}:${l.a === l.b ? l.a : `${l.a}-${l.b}`}`;
+  }
+  return formatWritten({ block: l.to, a: l.a, b: l.b });
+}
 
 type Block = Pick<BlockData, "id" | "kind" | "html">;
 
@@ -33,15 +54,15 @@ export interface LinkedTargets {
  * A chip is read like any written address (" C3:10", "C3:10-10" and "C3:010" name C3:10). ref: the chip's data-ref as
  * written, so each arrow keeps its own chip; key: the canonical address, for the link, the tags and the marks.
  */
-export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkInput[]): LinkedTargets {
-  const open = new Map<string, Map<string, LinkInput[]>>();
+export function targetsFromLinks(blocks: readonly Block[], links: readonly SideLinkInput[]): LinkedTargets {
+  const open = new Map<string, Map<string, SideLinkInput[]>>();
   let chiplessLinks = 0;
   for (const l of links) {
     if (l.origin === "see") continue;
     chiplessLinks++;
     let byKey = open.get(l.from);
     if (!byKey) open.set(l.from, (byKey = new Map()));
-    const key = formatWritten({ block: l.to, a: l.a, b: l.b });
+    const key = linkKey(l);
     const list = byKey.get(key);
     if (list) list.push(l);
     else byKey.set(key, [l]);
@@ -53,14 +74,20 @@ export function targetsFromLinks(blocks: readonly Block[], links: readonly LinkI
     const author = authorOf(b);
     const lines: TargetRef[] = [], wholes: TargetRef[] = [];
     for (const chip of markupRefs(b.html)) {
-      const w = readReference(chip.text);
-      if (!w) continue;
-      const key = formatWritten(w);
+      const key = readChipKey(chip.text);
+      if (!key) continue;
       const link = open.get(b.id)?.get(key)?.shift();
       if (!link) { unlinkedChips++; continue; }
       chiplessLinks--;
-      if (link.a !== undefined && link.b !== undefined) lines.push({ from: b.id, author, ref: chip.text, key, block: link.to, a: link.a, b: link.b });
-      else wholes.push({ from: b.id, author, ref: chip.text, key, block: link.to, whole: true });
+      if (link.a !== undefined && link.b !== undefined) {
+        lines.push({
+          from: b.id, author, ref: chip.text, key, block: link.to,
+          ...(link.side ? { side: link.side } : {}),
+          a: link.a, b: link.b,
+        });
+      } else {
+        wholes.push({ from: b.id, author, ref: chip.text, key, block: link.to, whole: true });
+      }
     }
     targets.push(...lines, ...wholes);
   }

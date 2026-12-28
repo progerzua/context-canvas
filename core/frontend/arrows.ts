@@ -4,7 +4,7 @@ import { english } from "./static-ui.js";
 import { clampPopupPos, toLocalPoint } from "./pure/geometry.js";
 import { linesIn, refAnchor } from "./line-locator.js";
 import { targetAt } from "./pure/targets.js";
-import { rangeLabel } from "../state/dist/address.js";
+import { rangeLabel, type Side } from "../state/dist/address.js";
 import type { ArrowEnd, ArrowSide, BlockData, LineBox, Pos, TargetRef, View } from "./pure/types.js";
 import { endBounds, endLabel, endOf } from "./pure/wires.js";
 
@@ -18,7 +18,8 @@ export interface ArrowMenuOptions {
   pos: Readonly<Record<string, Pos>>;
   width: (id: string) => number;
   height: (id: string) => number;
-  lineBox: (id: string, line: number) => LineBox;
+  lineBox: (id: string, line: number, side?: Side) => LineBox;
+  rowIndex?: ReadonlyMap<string, string>;
   toWorld: (clientX: number, clientY: number) => Pos;
   viewFor: (r: { x0: number; y0: number; x1: number; y1: number }) => View;
   currentView: () => View;
@@ -39,7 +40,7 @@ export interface ArrowMenuController {
 const fmtPx = (n: number): string => Math.round(n).toLocaleString("uk-UA") + " px";
 
 export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
-  const { root, menu, wires, targets, byId, els, pos, width, height, lineBox, toWorld, viewFor, currentView, otherPane, onGoTo } = opts;
+  const { root, menu, wires, targets, byId, els, pos, width, height, lineBox, rowIndex, toWorld, viewFor, currentView, otherPane, onGoTo } = opts;
   const ac = new AbortController();
   let disposed = false;
   menu.addEventListener(
@@ -86,7 +87,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     const ends: ArrowSide[] = (["comment", "code"] as const).slice().sort((a, b) => dist[b] - dist[a]);
     const other = otherPane();
     const label = (side: ArrowSide): string => endLabel(t, side, fromBlock.kind, english);
-    let html = `<div class="am-h">${t.from} → ${t.block}${t.whole ? "" : " · " + rangeLabel(t)} · ${english ? "arrow length" : "довжина стрілки"} ${fmtPx(dist.comment + dist.code)}</div>`;
+    let html = `<div class="am-h">${t.from} → ${t.block}${t.whole ? "" : ` · ${t.side ? t.side + " " : ""}` + rangeLabel(t)} · ${english ? "arrow length" : "довжина стрілки"} ${fmtPx(dist.comment + dist.code)}</div>`;
     html += ends.map(e => `<button type="button" data-go="${e}">↦ ${english ? "Go to" : "До:"} ${label(e)}<span class="k">${fmtPx(dist[e])}</span></button>`).join("");
     if (other) {
       html +=
@@ -149,8 +150,18 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
 
   const endView = (end: ArrowEnd): View => {
     const id = end.kind === "comment" ? end.from : end.block;
-    const lines = end.kind === "code" ? { [end.a]: lineBox(end.block, end.a), [end.b]: lineBox(end.block, end.b) } : undefined;
-    const r = endBounds(end, pos, { [id]: { w: width(id), h: height(id), ...(lines ? { lines } : {}) } });
+    const lines = end.kind === "code" && !end.side
+      ? { [end.a]: lineBox(end.block, end.a), [end.b]: lineBox(end.block, end.b) }
+      : undefined;
+    const sideLines = end.kind === "code" && end.side
+      ? {
+          [`${end.side}:${end.a}`]: lineBox(end.block, end.a, end.side),
+          [`${end.side}:${end.b}`]: lineBox(end.block, end.b, end.side),
+        }
+      : undefined;
+    const r = endBounds(end, pos, {
+      [id]: { w: width(id), h: height(id), ...(lines ? { lines } : {}), ...(sideLines ? { sideLines } : {}) },
+    });
     return r ? viewFor(r) : currentView();
   };
 
@@ -169,7 +180,7 @@ export function createArrowMenu(opts: ArrowMenuOptions): ArrowMenuController {
     if (end.kind === "code") {
       const el = els[end.block];
       if (!el) return;
-      for (const ln of linesIn(el, end.a, end.b)) {
+      for (const ln of linesIn(el, end.a, end.b, end.side, rowIndex, end.block)) {
         ln.style.setProperty("--fc2", color);
         ln.classList.remove("flash");
         void ln.offsetWidth;

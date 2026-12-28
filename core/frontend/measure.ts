@@ -1,6 +1,7 @@
 // DOM measurement adapter: the single place that reads offsetWidth/offsetHeight/offsetTop from
 // rendered block elements and turns them into pure BlockMeasure value objects for layout & wires.
-// Geometry only: which element is line n or a chip is line-locator.ts.
+// Geometry only: which element is line n (or side+n rowId) or a chip is line-locator.ts.
+import type { Side } from "../state/dist/address.js";
 import type { ArrangeData, BlockMeasure, LineBox, TargetRef } from "./pure/types.js";
 import { lineEl, refAnchor } from "./line-locator.js";
 
@@ -18,7 +19,7 @@ export interface CanvasMeasurer {
   clear(): void;
   width(id: string): number;
   height(id: string): number;
-  lineBox(id: string, line: number): LineBox;
+  lineBox(id: string, line: number, side?: Side): LineBox;
   chipOffset(id: string, ref: string): number | null;
   measureAll(
     liveIds: Iterable<string>,
@@ -27,7 +28,10 @@ export interface CanvasMeasurer {
   ): Record<string, BlockMeasure>;
 }
 
-export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): CanvasMeasurer {
+export function createMeasurer(
+  els: Readonly<Record<string, HTMLElement>>,
+  rowIndex?: ReadonlyMap<string, string>,
+): CanvasMeasurer {
   const lineCache = new Map<string, LineBox>();
 
   const clear = (): void => {
@@ -37,12 +41,12 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
   const width = (id: string): number => els[id]?.offsetWidth ?? 0;
   const height = (id: string): number => els[id]?.offsetHeight ?? 0;
 
-  const lineBox = (id: string, line: number): LineBox => {
-    const key = `${id}:${line}`;
+  const lineBox = (id: string, line: number, side?: Side): LineBox => {
+    const key = side ? `${id}:${side}:${line}` : `${id}:${line}`;
     const cached = lineCache.get(key);
     if (cached) return cached;
     const block = els[id];
-    const ln = lineEl(block, line);
+    const ln = lineEl(block, line, side, rowIndex, id);
     const box: LineBox = block && ln ? { top: relTop(ln, block), h: ln.offsetHeight } : { top: 0, h: 0 };
     lineCache.set(key, box);
     return box;
@@ -63,10 +67,20 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
   ): Record<string, BlockMeasure> => {
     const liveSet = new Set(liveIds);
     const neededLines = new Map<string, Set<number>>();
+    const neededSideLines = new Map<string, Map<string, { side: Side; n: number }>>();
     const neededChips = new Map<string, Set<string>>();
 
-    const needLine = (block: string, n: number): void => {
+    const needLine = (block: string, n: number, side?: Side): void => {
       if (!liveSet.has(block)) return;
+      if (side) {
+        let m = neededSideLines.get(block);
+        if (!m) {
+          m = new Map();
+          neededSideLines.set(block, m);
+        }
+        m.set(`${side}:${n}`, { side, n });
+        return;
+      }
       let s = neededLines.get(block);
       if (!s) {
         s = new Set();
@@ -84,8 +98,8 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
       }
       cs.add(t.ref);
       if (!t.whole) {
-        needLine(t.block, t.a);
-        needLine(t.block, t.b);
+        needLine(t.block, t.a, t.side);
+        needLine(t.block, t.b, t.side);
       }
     }
     if (arrange) {
@@ -105,6 +119,12 @@ export function createMeasurer(els: Readonly<Record<string, HTMLElement>>): Canv
         const lines: Record<number, LineBox> = {};
         for (const n of ls) lines[n] = lineBox(id, n);
         m.lines = lines;
+      }
+      const sls = neededSideLines.get(id);
+      if (sls && sls.size) {
+        const sideLines: Record<string, LineBox> = {};
+        for (const [k, { side, n }] of sls) sideLines[k] = lineBox(id, n, side);
+        m.sideLines = sideLines;
       }
       const cs = neededChips.get(id);
       if (cs && cs.size) {

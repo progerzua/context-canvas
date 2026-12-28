@@ -461,6 +461,7 @@ export function refreshMarks(
   els: Readonly<Record<string, HTMLElement>>,
   placed: ReadonlySet<string>,
   isProject: boolean,
+  rowIndex?: ReadonlyMap<string, string>,
 ): void {
   const live = (id: string): boolean => Boolean(els[id] && placed.has(id));
   for (const b of blocks) {
@@ -477,7 +478,7 @@ export function refreshMarks(
     if (targetEl) {
       for (const tag of tagsFor(targetEl, t.from, t.key)) tag.hidden = !on;
       if (on && !t.whole) {
-        for (const ln of linesIn(targetEl, t.a, t.b)) {
+        for (const ln of linesIn(targetEl, t.a, t.b, t.side, rowIndex, t.block)) {
           if (!ln.classList.contains("hl")) {
             ln.classList.add("hl");
             ln.style.setProperty("--hlc", `var(--au-${t.author})`);

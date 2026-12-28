@@ -1,4 +1,5 @@
 // Pure arrow geometry, SVG path generation, and arrow-end navigation helpers. No DOM, no globals.
+import type { Side } from "../../state/dist/diff.js";
 import type { ArrowEnd, ArrowSide, BlockData, BlockMeasure, LineBox, Pos, Rect, Size, TargetRef } from "./types.js";
 import { rangeLabel } from "../../state/dist/address.js";
 
@@ -14,13 +15,15 @@ export interface WireGeometry {
 
 /** World Y coordinate that an arrow points to on its target block (header for whole block, line midpoint otherwise). */
 export function targetY(
-  target: Pick<TargetRef, "whole"> & { a?: number; b?: number },
+  target: Pick<TargetRef, "whole"> & { side?: Side; a?: number; b?: number },
   blockPos: Pos,
   lines?: Readonly<Record<number, LineBox>>,
+  sideLines?: Readonly<Record<string, LineBox>>,
 ): number {
   if (target.whole || target.a === undefined) return blockPos.y + 22;
-  const a = lines?.[target.a];
-  const b = lines?.[target.b ?? target.a];
+  const a = target.side ? sideLines?.[`${target.side}:${target.a}`] : lines?.[target.a];
+  const bNum = target.b ?? target.a;
+  const b = target.side ? sideLines?.[`${target.side}:${bNum}`] : lines?.[bNum];
   if (!a || !b) return blockPos.y + 22;
   return blockPos.y + (a.top + b.top + b.h) / 2;
 }
@@ -78,7 +81,7 @@ export function buildWiresSvg(
     const tm = metrics[t.block];
     if (!fp || !tp || !fm || !tm) continue;
     const chipY = fm.chips?.[t.ref] ?? 20;
-    const y2 = targetY(t, tp, tm.lines);
+    const y2 = targetY(t, tp, tm.lines, tm.sideLines);
     const geom = computeWire(fp, fm, chipY, tp, tm, y2);
     const dimmed = Boolean(stepSet && !(stepSet.has(t.from) && stepSet.has(t.block)));
     svg += renderWireSvg(ti, t.author, geom, dimmed);
@@ -89,18 +92,18 @@ export function buildWiresSvg(
 export function endOf(t: TargetRef, side: ArrowSide): ArrowEnd {
   if (side === "comment") return { kind: "comment", from: t.from, ref: t.ref, author: t.author };
   if (t.whole) return { kind: "block", block: t.block, author: t.author };
-  return { kind: "code", block: t.block, a: t.a, b: t.b, author: t.author };
+  return { kind: "code", block: t.block, ...(t.side ? { side: t.side } : {}), a: t.a, b: t.b, author: t.author };
 }
 
 export function endLabel(t: TargetRef, side: ArrowSide, fromKind: BlockData["kind"], english = false): string {
   if (english) {
     if (side === "comment") return `${fromKind === "comment" ? "comment" : "block"} ${t.from}`;
     if (t.whole) return `block ${t.block}`;
-    return `code ${t.block} · ${rangeLabel(t)}`;
+    return t.side ? `diff ${t.block} · ${t.side} ${rangeLabel(t)}` : `code ${t.block} · ${rangeLabel(t)}`;
   }
   if (side === "comment") return `${fromKind === "comment" ? "коментар" : "блок"} ${t.from}`;
   if (t.whole) return `блок ${t.block}`;
-  return `код ${t.block} · ${rangeLabel(t)}`;
+  return t.side ? `зміни ${t.block} · ${t.side} ${rangeLabel(t)}` : `код ${t.block} · ${rangeLabel(t)}`;
 }
 
 /** World rectangle to frame when navigating to an arrow end. */
@@ -118,8 +121,8 @@ export function endBounds(
   if (end.kind === "code") {
     const p = pos[end.block];
     const m = metrics[end.block];
-    const A = m?.lines?.[end.a];
-    const B = m?.lines?.[end.b];
+    const A = end.side ? m?.sideLines?.[`${end.side}:${end.a}`] : m?.lines?.[end.a];
+    const B = end.side ? m?.sideLines?.[`${end.side}:${end.b}`] : m?.lines?.[end.b];
     if (!p || !m || !A || !B) return null;
     return { x0: p.x, y0: p.y + A.top - 220, x1: p.x + m.w, y1: p.y + B.top + B.h + 220 };
   }
